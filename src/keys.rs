@@ -33,6 +33,7 @@ pub enum Key {
     Right,
     Up,
     Down,
+    RightClick,
     F(u8),
 }
 
@@ -55,6 +56,7 @@ pub enum Action {
     Accept,
     Finish(Finish),
     Cancel,
+    Back,
     Undo,
     Redo,
     SelectAll,
@@ -79,6 +81,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
     ("save", Action::Finish(Finish::Save), &["Ctrl+S"]),
     ("pin", Action::Finish(Finish::Pin), &["Ctrl+P"]),
     ("cancel", Action::Cancel, &["Escape"]),
+    ("back", Action::Back, &["RightClick"]),
     ("undo", Action::Undo, &["Ctrl+Z"]),
     ("redo", Action::Redo, &["Ctrl+Shift+Z", "Ctrl+Y"]),
     ("select_all", Action::SelectAll, &["Ctrl+A"]),
@@ -278,6 +281,7 @@ fn parse_key(name: &str) -> Result<Key, String> {
         return Ok(Key::F(n));
     }
     Ok(match lower.as_str() {
+        "rightclick" => Key::RightClick,
         "escape" | "esc" => Key::Escape,
         "return" | "enter" => Key::Enter,
         "space" => Key::Space,
@@ -434,6 +438,11 @@ mod tests {
     fn named_and_punctuation_keys_parse() {
         assert_eq!(parse("Return").unwrap().key, Key::Enter);
         assert_eq!(parse("esc").unwrap().key, Key::Escape);
+        assert_eq!(parse("rightclick").unwrap().key, Key::RightClick);
+        assert_eq!(
+            parse("Ctrl+RightClick").unwrap(),
+            chord(CTRL, Key::RightClick)
+        );
         assert_eq!(parse("F12").unwrap().key, Key::F(12));
         assert_eq!(parse("[").unwrap().key, Key::Char('['));
         assert_eq!(parse("bracketright").unwrap().key, Key::Char(']'));

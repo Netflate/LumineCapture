@@ -45,31 +45,8 @@ impl ToolBehavior for SelectionTool {
         state: &mut EditorState,
         button: MouseButton,
         pressed: bool,
-        dirty_mask: &mut u32,
+        _dirty_mask: &mut u32,
     ) {
-        if matches!(button, MouseButton::Right) && pressed {
-            let drawing = state.input.mouse_down && state.input.drag_start.is_some();
-            let mut before = state.selection.zone;
-            if drawing {
-                state.input.mouse_down = false;
-                state.tool_active = false;
-                state.input.drag_start = None;
-                if let Some(from) = state.selection.crop_from.take() {
-                    before = from;
-                }
-            }
-            // window has no "no crop": it goes back to the whole picture
-            let zone = state
-                .sheet
-                .as_ref()
-                .and_then(|_| state.whole_zone(state.input.pointer.monitor_idx));
-            if !state.input.mouse_down && state.selection.zone != zone {
-                state.selection.zone = zone;
-                state.record_crop(before);
-                mark_all_dirty(dirty_mask, state.placements.len());
-            }
-            return;
-        }
         if !matches!(button, MouseButton::Left) {
             return;
         }
@@ -193,6 +170,29 @@ impl ToolBehavior for SelectionTool {
     }
 }
 
+pub fn back(state: &mut EditorState, dirty_mask: &mut u32) {
+    let drawing = state.input.mouse_down && state.input.drag_start.is_some();
+    let mut before = state.selection.zone;
+    if drawing {
+        state.input.mouse_down = false;
+        state.tool_active = false;
+        state.input.drag_start = None;
+        if let Some(from) = state.selection.crop_from.take() {
+            before = from;
+        }
+    }
+    // window has no "no crop": it goes back to the whole picture
+    let zone = state
+        .sheet
+        .as_ref()
+        .and_then(|_| state.whole_zone(state.input.pointer.monitor_idx));
+    if !state.input.mouse_down && state.selection.zone != zone {
+        state.selection.zone = zone;
+        state.record_crop(before);
+        mark_all_dirty(dirty_mask, state.placements.len());
+    }
+}
+
 fn keep_inside(sel: Rect, bounds: Rect, moving: bool) -> Option<Rect> {
     let sel = if moving {
         let back = |lo: f32, hi: f32, min: f32, max: f32| (min - lo).max(0.0) + (max - hi).min(0.0);
@@ -212,7 +212,7 @@ mod tests {
 
     fn right_click(state: &mut EditorState) {
         let mut dirty = 0;
-        SelectionTool.on_button(state, MouseButton::Right, true, &mut dirty);
+        back(state, &mut dirty);
     }
 
     #[test]

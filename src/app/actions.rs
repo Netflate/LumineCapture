@@ -20,7 +20,11 @@ use super::panels::settings::{
 };
 
 pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32) {
-    if editor_state.mode == Mode::Ocr && !matches!(action, Action::Cancel | Action::ToggleMagnifier)
+    if editor_state.mode == Mode::Ocr
+        && !matches!(
+            action,
+            Action::Cancel | Action::Back | Action::ToggleMagnifier
+        )
     {
         return;
     }
@@ -50,6 +54,17 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
             } else {
                 editor_state.cancel = true;
             }
+        }
+        Action::Back => {
+            if !super::scroll::blocks_tool(editor_state) {
+                match editor_state.selected_tool {
+                    Tool::Selection => crate::tools::selection::back(editor_state, dirty_mask),
+                    Tool::Ocr => crate::tools::ocr::back(editor_state, dirty_mask),
+                    _ => {}
+                }
+            }
+            crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
+            update_settings_panel(editor_state, dirty_mask);
         }
         Action::Undo => step_history(editor_state, EditorState::undo, dirty_mask),
         Action::Redo => step_history(editor_state, EditorState::redo, dirty_mask),

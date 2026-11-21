@@ -804,6 +804,7 @@ copy = "Ctrl+C"
 save = "Ctrl+S"
 pin = "Ctrl+P"
 cancel = "Escape"
+back = "RightClick"
 undo = "Ctrl+Z"
 redo = ["Ctrl+Shift+Z", "Ctrl+Y"]
 select_all = "Ctrl+A"

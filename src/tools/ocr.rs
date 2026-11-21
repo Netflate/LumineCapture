@@ -51,14 +51,8 @@ impl ToolBehavior for OcrTool {
         state: &mut EditorState,
         button: MouseButton,
         pressed: bool,
-        dirty_mask: &mut u32,
+        _dirty_mask: &mut u32,
     ) {
-        if matches!(button, MouseButton::Right) {
-            if pressed {
-                back_to_awaiting(state, dirty_mask);
-            }
-            return;
-        }
         if !matches!(button, MouseButton::Left) {
             return;
         }
@@ -301,21 +295,21 @@ pub fn release_crop_for_history(state: &mut EditorState, dirty_mask: &mut u32) -
     if state.ocr.crop.is_none() {
         return false;
     }
-    back_to_awaiting(state, dirty_mask);
+    back(state, dirty_mask);
     release_crop(state);
     true
 }
 
 pub fn retake_crop(state: &mut EditorState, dirty_mask: &mut u32) {
     hold_crop(state);
-    back_to_awaiting(state, dirty_mask);
+    back(state, dirty_mask);
 }
 
 pub fn awaiting(state: &EditorState) -> bool {
     state.selected_tool == Tool::Ocr && state.ocr.await_region && !state.ocr.runtime.is_busy()
 }
 
-fn back_to_awaiting(state: &mut EditorState, dirty_mask: &mut u32) {
+pub fn back(state: &mut EditorState, dirty_mask: &mut u32) {
     if state.ocr.redrag {
         state.ocr.redrag = false;
         state.tool_active = false;
@@ -338,7 +332,7 @@ pub fn interrupt_scan(state: &mut EditorState, dirty_mask: &mut u32) -> bool {
     if !state.ocr.runtime.is_busy() {
         return false;
     }
-    back_to_awaiting(state, dirty_mask);
+    back(state, dirty_mask);
     true
 }
 
@@ -628,7 +622,7 @@ mod tests {
         let crop = Rect::from_xywh(10.0, 20.0, 100.0, 50.0);
         state.selection.zone = crop;
         OcrTool.on_activate(&mut state, &mut 0);
-        OcrTool.on_button(&mut state, MouseButton::Right, true, &mut 0);
+        back(&mut state, &mut 0);
         assert!(awaiting(&state));
         scan_all(&mut state, &mut 0);
         assert_eq!(state.selection.zone, crop);
@@ -656,7 +650,7 @@ mod tests {
         let crop = Rect::from_xywh(10.0, 20.0, 100.0, 50.0);
         state.selection.zone = crop;
         OcrTool.on_activate(&mut state, &mut 0);
-        OcrTool.on_button(&mut state, MouseButton::Right, true, &mut 0);
+        back(&mut state, &mut 0);
 
         state.input.pointer = crate::types::PointerState::new(0, (150.0, 100.0), (150.0, 100.0));
         OcrTool.on_button(&mut state, MouseButton::Left, true, &mut 0);
@@ -684,7 +678,7 @@ mod tests {
         state.selection.zone = crop;
         OcrTool.on_activate(&mut state, &mut 0);
         state.selection.zone = Rect::from_xywh(0.0, 0.0, 30.0, 30.0);
-        OcrTool.on_button(&mut state, MouseButton::Right, true, &mut 0);
+        back(&mut state, &mut 0);
         assert_eq!(state.selection.zone, crop);
         assert!(state.ocr.await_region);
     }
@@ -694,7 +688,7 @@ mod tests {
         let mut state = ready(true);
         let crop = Rect::from_xywh(10.0, 20.0, 100.0, 50.0);
         state.selection.zone = crop;
-        OcrTool.on_button(&mut state, MouseButton::Right, true, &mut 0);
+        back(&mut state, &mut 0);
         assert_eq!(state.selection.zone, crop);
         assert!(state.ocr.await_region);
         assert!(state.undo_stack.is_empty());
@@ -709,7 +703,7 @@ mod tests {
         state.ocr.redrag_from = from;
         state.input.mouse_down = true;
         state.selection.zone = Rect::from_xywh(0.0, 0.0, 30.0, 30.0);
-        OcrTool.on_button(&mut state, MouseButton::Right, true, &mut 0);
+        back(&mut state, &mut 0);
         assert!(!state.ocr.redrag);
         assert!(!state.input.mouse_down);
         assert_eq!(state.selection.zone, from);

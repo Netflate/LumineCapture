@@ -289,6 +289,30 @@ pub fn handle_pointer_button(
         return;
     }
 
+    if matches!(button, MouseButton::Right) {
+        if !pressed && editor_state.input.right_bound {
+            editor_state.input.right_bound = false;
+            return;
+        }
+        if pressed {
+            let chord = Chord {
+                mods: crate::keys::Mods {
+                    ctrl: editor_state.input.ctrl,
+                    shift: editor_state.input.shift,
+                    alt: editor_state.input.alt,
+                    logo: false,
+                },
+                key: Key::RightClick,
+            };
+            if let Some(action) = keys::map().lookup(chord) {
+                editor_state.input.right_bound = true;
+                super::actions::run(editor_state, action, dirty_mask);
+                apply_damage_rects(editor_state, dirty_mask);
+                return;
+            }
+        }
+    }
+
     if is_left_click_pressed {
         let mut ui_hit = hit_test_ui(editor_state, editor_state.input.pointer.local);
 
