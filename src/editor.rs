@@ -3,6 +3,7 @@ pub mod dirty;
 pub mod edits;
 pub mod history;
 pub mod saved;
+pub mod selection_saved;
 #[cfg(test)]
 pub mod testing;
 

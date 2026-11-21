@@ -47,6 +47,9 @@ pub fn update_toolbar(editor_state: &mut EditorState, dirty_mask: &mut u32) {
         && editor_state.toolbar.render_pos != (target_position.0, target_position.1)
     {
         editor_state.toolbar.render_pos = (target_position.0, -editor_state.toolbar.size.1);
+    } else if old_kind.is_none() && new_kind == ToolbarPlacementKind::AtSelection {
+        let rise = editor_state.toolbar.size.1;
+        editor_state.toolbar.render_pos = (target_position.0, target_position.1 - rise);
     } else if old_monitor != target_monitor || old_position != target_position {
         let start_pos = editor_state.toolbar.compute_transition_start(
             old_monitor,

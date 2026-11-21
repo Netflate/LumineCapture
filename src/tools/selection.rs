@@ -102,9 +102,28 @@ impl ToolBehavior for SelectionTool {
         } else {
             state.tool_active = false;
             crate::app::window::grab(state, false);
+            let fresh = state.input.drag_start.is_some();
+            let tiny_zone = state
+                .selection
+                .zone
+                .is_none_or(|zone| zone.width() < 5.0 && zone.height() < 5.0);
+            let old_zone = state.selection.zone;
+            let hint = (crate::config::get().selection.remember == crate::config::Remember::Hint)
+                .then_some(state.selection.hint)
+                .flatten();
+            if fresh
+                && tiny_zone
+                && let Some(hint) = hint
+                && crate::ui::window_controls::contains(hint, state.input.pointer.global)
+            {
+                state.selection.zone = Some(hint);
+                if let Some(old) = old_zone {
+                    state.damage_rects.push(DamageZone::Global(old));
+                }
+                state.damage_rects.push(DamageZone::Global(hint));
+            }
             state.end_crop();
 
-            let fresh = state.input.drag_start.is_some();
             state.input.drag_start = None;
             state.selection.set_drag(SelectionHandle::None, None, None);
             if state.region() && fresh && state.selection.zone.is_some() {

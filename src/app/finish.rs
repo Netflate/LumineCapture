@@ -20,6 +20,7 @@ pub async fn finish_capture(
     let Some((png, _, scale)) = render_final(editor_state) else {
         return Ok(());
     };
+    remember_selection(editor_state);
     deliver(
         png,
         scale,
@@ -37,11 +38,23 @@ pub async fn hand_to_window(
     let Some((png, _, scale)) = render_final(editor_state) else {
         return Ok(());
     };
+    remember_selection(editor_state);
     if let Err(e) = crate::edit::spawn(&png, editor_state.to, editor_state.output.as_deref()) {
         log::error!("can't open the editor window: {e}");
         deliver(png, scale, editor_state.to, editor_state.output.as_deref()).await;
     }
     Ok(())
+}
+
+fn remember_selection(state: &EditorState) {
+    if super::remembers(state.mode)
+        && state.sheet.is_none()
+        && state.scroll.is_none()
+        && crate::config::get().selection.remember != crate::config::Remember::Never
+        && let Some(zone) = state.selection.zone
+    {
+        crate::editor::selection_saved::save(zone, &state.placements);
+    }
 }
 
 /// Pins, saves and copies the finished shot, then tells the user about it.

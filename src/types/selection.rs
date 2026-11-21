@@ -2,6 +2,8 @@ use tiny_skia::Rect;
 
 pub struct SelectionState {
     pub zone: Option<Rect>,
+    pub hint: Option<Rect>,
+    pub prev_hint_shown: Option<Rect>,
     pub prev_zone: Option<Rect>,
     pub active_handle: SelectionHandle,
     pub drag_origin: Option<(f64, f64)>,
@@ -29,6 +31,8 @@ impl Default for SelectionState {
     fn default() -> Self {
         Self {
             zone: None,
+            hint: None,
+            prev_hint_shown: None,
             prev_zone: None,
             active_handle: SelectionHandle::None,
             drag_origin: None,

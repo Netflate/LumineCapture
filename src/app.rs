@@ -29,6 +29,10 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tiny_skia::{IntRect, Rect};
 
+pub(super) fn remembers(mode: Mode) -> bool {
+    matches!(mode, Mode::Editor | Mode::Region)
+}
+
 /// download progress updates each tick, but if there is no animation
 /// then manually after each 50ms
 const DOWNLOAD_POLL: Duration = Duration::from_millis(50);
@@ -121,6 +125,24 @@ async fn make_screenshot(
     editor_state.toolbar.to = editor_state.to;
     editor_state.output = launch.output.clone();
     editor_state.mode = launch.mode;
+    if remembers(launch.mode) {
+        match crate::config::get().selection.remember {
+            crate::config::Remember::Never => {}
+            crate::config::Remember::Always => {
+                editor_state.selection.hint = crate::editor::selection_saved::load(
+                    &editor_state.placements,
+                    editor_state.workspace(),
+                );
+                editor_state.selection.zone = editor_state.selection.hint;
+            }
+            crate::config::Remember::Hint => {
+                editor_state.selection.hint = crate::editor::selection_saved::load(
+                    &editor_state.placements,
+                    editor_state.workspace(),
+                )
+            }
+        }
+    }
     if editor_state.region() {
         editor_state.ui_hidden = true;
         editor_state.toolbar.start_hidden();
@@ -424,6 +446,7 @@ async fn run_overlay(
         overlay.set_cursor(input::compute_cursor(editor_state));
         overlay.set_ime(crate::tools::text::ime::sync(editor_state, &mut dirty_mask));
         tick_panels(editor_state, &mut dirty_mask);
+        sync_hint(editor_state, &mut dirty_mask);
 
         let annotations_hidden = editor_state.selected_tool == Tool::Ocr;
         if annotations_hidden != annotations_were_hidden {
@@ -822,6 +845,10 @@ fn render_monitor(
     //
     // (a monitor may skip frames, so the shared prev_zone can be outdated for it)
     let zone = editor_state.selection.zone;
+    let hint = shown_hint(editor_state);
+    let local_hint = hint.as_ref().and_then(|sel| {
+        crate::tools::selection::global_selection_to_local(sel, &editor_state.placements[i])
+    });
     let (local_sel, prev_local, mut edges) =
         selection_render_info(editor_state, i, &zone, dimmed_for);
     let mut selection_dirty = *dimmed_for != zone;
@@ -887,6 +914,7 @@ fn render_monitor(
         title,
         dimmed: &mut editor_state.dimmed[i],
         selection: local_sel.as_ref(),
+        selection_hint: local_hint.as_ref(),
         prev_selection: prev_local.as_ref(),
         dirty_rect: dirty_rect.as_ref(),
         selection_dirty,
@@ -966,6 +994,33 @@ fn clear_frame_state(editor_state: &mut EditorState, dirty_mask: &mut u32, pacin
         editor_state.model_popover.dirty = false;
     }
     *dirty_mask = 0;
+}
+
+pub(crate) fn shown_hint(state: &EditorState) -> Option<Rect> {
+    (state.selection.zone.is_none()
+        && crate::config::get().selection.remember == crate::config::Remember::Hint)
+        .then_some(state.selection.hint)
+        .flatten()
+}
+
+fn sync_hint(editor_state: &mut EditorState, dirty_mask: &mut u32) {
+    let shown = shown_hint(editor_state);
+    if shown == editor_state.selection.prev_hint_shown {
+        return;
+    }
+    let pad = (crate::config::get().selection.border_width * 2.0 + 4.0).max(8.0);
+    for rect in [editor_state.selection.prev_hint_shown, shown]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(rect) = crate::editor::dirty::expand_rect(&rect, pad) {
+            editor_state
+                .damage_rects
+                .push(crate::editor::DamageZone::Global(rect));
+        }
+    }
+    editor_state.selection.prev_hint_shown = shown;
+    apply_damage_rects(editor_state, dirty_mask);
 }
 
 // ************************* //

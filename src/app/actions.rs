@@ -38,8 +38,31 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
     let busy = editor_state.tool_active || editor_state.input.mouse_down;
     match action {
         Action::Accept => {
+            if editor_state.selection.zone.is_none()
+                && let Some(hint) = crate::app::shown_hint(editor_state)
+            {
+                editor_state.selection.zone = Some(hint);
+                editor_state.record_crop(None);
+                editor_state.damage_rects.push(DamageZone::Global(hint));
+                crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
+            }
             if !tool_copy(editor_state, dirty_mask) && !editor_state.to.is_empty() {
                 editor_state.finish = Some(editor_state.to);
+            }
+        }
+        Action::LastSelection => {
+            if editor_state.sheet.is_none()
+                && editor_state.scroll.is_none()
+                && editor_state.mode != Mode::Pick
+                && let Some(zone) = editor_state.selection.hint
+            {
+                let old = editor_state.selection.zone;
+                editor_state.selection.zone = Some(zone);
+                if let Some(old) = old {
+                    editor_state.damage_rects.push(DamageZone::Global(old));
+                }
+                editor_state.damage_rects.push(DamageZone::Global(zone));
+                crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
             }
         }
         Action::Finish(Finish::Copy) => {

@@ -46,6 +46,7 @@ pub struct RenderRequest<'a> {
     pub title: Option<Rect>,
     // selection + magnifier + toolbar
     pub selection: Option<&'a Rect>,
+    pub selection_hint: Option<&'a Rect>,
     pub prev_selection: Option<&'a Rect>,
     pub dirty_rect: Option<&'a Rect>,
     pub selection_edges: Option<&'a SelectionEdges>,
@@ -308,6 +309,15 @@ pub fn render_frame(req: &mut RenderRequest) {
             req.selection_edges,
         );
     }
+    if req.selection.is_none()
+        && let Some(hint) = req.selection_hint
+    {
+        draw_selection_hint(
+            &mut Painter::new(req.canvas).with_scale(s),
+            hint,
+            dirty_rect,
+        );
+    }
 
     if req.clip.is_none() {
         draw_handles(req);
@@ -565,6 +575,46 @@ fn draw_selection_border(p: &mut Painter, sel: &Rect, edges: Option<&SelectionEd
             edges.bottom && edges.left,
         ) {
             p.stroke_path(&path, cfg.border.get(), &stroke);
+        }
+    }
+}
+
+fn draw_selection_hint(p: &mut Painter, sel: &Rect, dirty: Option<&Rect>) {
+    let cfg = &crate::config::get().selection;
+    let half = cfg.border_width / 2.0;
+    let outer = Rect::from_ltrb(
+        sel.left() - half,
+        sel.top() - half,
+        sel.right() + half,
+        sel.bottom() + half,
+    )
+    .unwrap_or(*sel);
+    if let Some(dirty) = dirty
+        && outer.intersect(dirty).is_none()
+    {
+        return;
+    }
+    if let Some(path) = rounded_rect_path(&outer, cfg.border_radius, true, true, true, true) {
+        let stroke = Stroke {
+            width: cfg.border_width,
+            dash: Some(tiny_skia::StrokeDash::new(vec![4.0, 4.0], 0.0).unwrap()),
+            ..Stroke::default()
+        };
+        let color = cfg.border.get().with_alpha(55);
+        if let Some(dirty) = dirty {
+            let (cw, ch) = (p.canvas().width(), p.canvas().height());
+            if let Some((x, y, w, h)) =
+                scale_rect(dirty, p.scale()).and_then(|r| rect_bounds(&r, cw, ch))
+                && let Some(mut tmp) = Pixmap::new(w, h)
+            {
+                let origin = (x as f32 / p.scale(), y as f32 / p.scale());
+                p.sub(&mut tmp)
+                    .with_origin(origin)
+                    .stroke_path(&path, color, &stroke);
+                p.draw_pixmap(x as i32, y as i32, &tmp);
+            }
+        } else {
+            p.stroke_path(&path, color, &stroke);
         }
     }
 }
