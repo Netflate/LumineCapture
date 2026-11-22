@@ -24,6 +24,17 @@ fn class(c: char) -> Class {
     }
 }
 
+fn is_digit(c: char) -> bool {
+    matches!(c, '0'..='9' | '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}')
+}
+
+fn is_european_terminator(c: char) -> bool {
+    matches!(
+        c,
+        '#' | '$' | '%' | '°' | '±' | '‰' | '‱' | '′' | '″' | '¢' | '£' | '¤' | '¥'
+    ) || matches!(c as u32, 0x20A0..=0x20CF)
+}
+
 pub fn is_rtl(text: &str) -> bool {
     text.chars().any(|c| class(c) == Class::Rtl)
 }
@@ -40,6 +51,27 @@ pub fn to_logical(visual: &str) -> String {
             (Class::Mark, Some(unit)) => unit.1 = i + 1,
             (Class::Mark, None) => units.push((i, i + 1, Class::Neutral)),
             (cls, _) => units.push((i, i + 1, cls)),
+        }
+    }
+
+    // sign like % $ ° next to a number is part of it, otherwise "80%" in RTL text copies as "%80"
+    let mut i = 0;
+    while i < units.len() {
+        let c = chars[units[i].0];
+        if !is_european_terminator(c) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < units.len() && is_european_terminator(chars[units[i].0]) {
+            i += 1;
+        }
+        let touches_digit = (start > 0 && is_digit(chars[units[start - 1].0]))
+            || (i < units.len() && is_digit(chars[units[i].0]));
+        if touches_digit {
+            for unit in &mut units[start..i] {
+                unit.2 = Class::Ltr;
+            }
         }
     }
 
@@ -94,5 +126,40 @@ fn mirror(c: char) -> char {
         '«' => '»',
         '»' => '«',
         _ => c,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{to_logical, to_visual};
+
+    #[test]
+    fn european_terminators_stay_with_numbers() {
+        assert_eq!(to_logical("80% תוריהב"), "בהירות 80%");
+
+        let rtl_word_reversed = "عوطسلا";
+        let arabic = format!("80% {rtl_word_reversed}");
+        assert!(to_logical(&arabic).ends_with("80%"));
+
+        assert!(to_logical("$5 תוריהב").ends_with("$5"));
+        assert!(to_logical("5° תוריהב").ends_with("5°"));
+    }
+
+    #[test]
+    fn transform_is_an_involution_for_mixed_text() {
+        for text in [
+            "שלום (hello) 80%",
+            "abc % שלום",
+            "שלום [80%] world",
+            "مرحبا $5 and 5°",
+        ] {
+            assert_eq!(to_visual(&to_logical(text)), text);
+        }
+    }
+
+    #[test]
+    fn pure_ltr_is_unchanged() {
+        let text = "A pure LTR string: $5, 80%, and 5°.";
+        assert_eq!(to_logical(text), text);
     }
 }
