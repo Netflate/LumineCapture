@@ -168,7 +168,10 @@ fn fetch_model(
     let mut finished = 0;
     let mut shown = 0;
     for asset in missing {
-        let url = format!("{BASE_URL}/{}", asset.file);
+        let url = asset
+            .url
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("{BASE_URL}/{}", asset.file));
         fetch(agent, &url, asset, &job.dir, &job.cancel, stop, |got| {
             let percent = ((finished + got) * 100 / total.max(1)) as u8;
             if percent != shown {

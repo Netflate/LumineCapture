@@ -20,6 +20,28 @@ pub struct Asset {
     pub file: &'static str,
     pub size: u64,
     pub sha256: &'static str,
+    pub url: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stretch {
+    pub factor: f32,
+    pub cap: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Prep {
+    pub stretch: Option<Stretch>,
+    pub pad_background: bool,
+    pub logical_order: bool,
+}
+
+impl Prep {
+    pub const NONE: Self = Self {
+        stretch: None,
+        pad_background: false,
+        logical_order: false,
+    };
 }
 
 pub struct Model {
@@ -28,12 +50,14 @@ pub struct Model {
     pub note: &'static str,
     pub recognizer: Asset,
     pub dict: Asset,
+    pub prep: Prep,
 }
 
 pub const DETECTOR: Asset = Asset {
     file: "pp-ocrv5_mobile_det.onnx",
     size: 4_826_518,
     sha256: "1eb7b4f7ab657ebd1c66d5f79bca7497f29768a2e3c15e52daecbba1a8e4a039",
+    url: None,
 };
 
 pub const MODELS: &[Model] = &[
@@ -41,159 +65,219 @@ pub const MODELS: &[Model] = &[
         id: "latin",
         name: "Latin",
         note: "English, French, German and etc",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "latin_pp-ocrv5_mobile_rec.onnx",
             size: 8_069_614,
             sha256: "e3a6bfeea1c8a01d6fccfd480a0bd363fd907f8c65931e228bb2736f5c3e142f",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_latin_dict.txt",
             size: 2_616,
             sha256: "ccbcc45730b3fbbd9050c5bc74db6a99067141ef1035e3d14889a84a6b9b1aff",
+            url: None,
         },
     },
     Model {
         id: "cyrillic",
         name: "Cyrillic",
         note: "Russian, Ukrainian, Bulgarian",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "cyrillic_pp-ocrv5_mobile_rec.onnx",
             size: 8_076_390,
             sha256: "a18d96d7c8d73d90f2ed056549caa1de3a8e6cb744cccba16cd593ea8cd2d569",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_cyrillic_dict.txt",
             size: 2_781,
             sha256: "db40aa52ceb112055be80c694afdf655d5d2c4f7873704524cc16a447ca913ba",
+            url: None,
         },
     },
     Model {
         id: "chinese",
         name: "Chinese & Japanese",
         note: "Hanzi, kanji and kana",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "pp-ocrv5_mobile_rec.onnx",
             size: 16_562_373,
             sha256: "243a0f06d826761323e9045e9b113ab2c191c3aa50565585e628300b8eda0224",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_dict.txt",
             size: 74_012,
             sha256: "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b",
+            url: None,
         },
     },
     Model {
         id: "korean",
         name: "Korean",
         note: "Hangul",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "korean_pp-ocrv5_mobile_rec.onnx",
             size: 13_446_374,
             sha256: "2d7ed96308065a86103325d22af07a88c4d06afc009f21602a4882342c0cc054",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_korean_dict.txt",
             size: 47_451,
             sha256: "a88071c68c01707489baa79ebe0405b7beb5cca229f4fc94cc3ef992328802d7",
+            url: None,
         },
     },
     Model {
         id: "arabic",
         name: "Arabic",
         note: "Arabic, Persian, Urdu",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "arabic_pp-ocrv5_mobile_rec.onnx",
             size: 8_026_538,
             sha256: "2768206d9a0ce48eba45b59619184e18161dde8f44115f029920ca17a9dc0384",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_arabic_dict.txt",
             size: 2_369,
             sha256: "7f92f7dbb9b75a4787a83bfb4f6d14a8ab515525130c9d40a9036f61cf6999e9",
+            url: None,
         },
     },
     Model {
         id: "devanagari",
         name: "Devanagari",
         note: "Hindi, Marathi, Nepali",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "devanagari_pp-ocrv5_mobile_rec.onnx",
             size: 7_939_902,
             sha256: "b3d50774dfbec6ae02249ff79a925431a4381c8c6f86d342ff6e7b63e5fefa77",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_devanagari_dict.txt",
             size: 1_943,
             sha256: "09c7440bfc5477e5c41052304b6b185aff8c4a5e8b2b4c23c1c706f6fe1ee9fc",
+            url: None,
         },
     },
     Model {
         id: "telugu",
         name: "Telugu",
         note: "Telugu script",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "te_pp-ocrv5_mobile_rec.onnx",
             size: 7_926_350,
             sha256: "0957fc03425324d30afcd4342a5708687fd0c885a5c0987cae418e96dd761a60",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_te_dict.txt",
             size: 1_831,
             sha256: "42f83f5d3fdb50778e4fa5b66c58d99a59ab7792151c5e74f34b8ffd7b61c9d6",
+            url: None,
         },
     },
     Model {
         id: "tamil",
         name: "Tamil",
         note: "Tamil script",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "ta_pp-ocrv5_mobile_rec.onnx",
             size: 7_913_282,
             sha256: "508d07ac0e1806a8b8857ebf20bd8837d68d962c3fdba030cf0022238ba819b8",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_ta_dict.txt",
             size: 1_723,
             sha256: "85b541352ae18dc6ba6d47152d8bf8adff6b0266e605d2eef2990c1bf466117b",
+            url: None,
         },
     },
     Model {
         id: "thai",
         name: "Thai",
         note: "Thai script",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "th_pp-ocrv5_mobile_rec.onnx",
             size: 7_918_606,
             sha256: "5f6ee21242691681261fee01bc39867da9cc8ff9b889f2f048b3cb7f74380217",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_th_dict.txt",
             size: 1_767,
             sha256: "57f5406f94bb6688fb7077f7be65f08bbd71cecf48c01ea26c522cb5c4836b7a",
+            url: None,
         },
     },
     Model {
         id: "greek",
         name: "Greek",
         note: "",
+        prep: Prep::NONE,
         recognizer: Asset {
             file: "el_pp-ocrv5_mobile_rec.onnx",
             size: 7_836_326,
             sha256: "5a4a020e48e8783e035e1af135423c2161a363acab9ef16e48238c3d181f0f71",
+            url: None,
         },
         dict: Asset {
             file: "ppocrv5_el_dict.txt",
             size: 1_103,
             sha256: "31defc62c0c3ad3674a82da6192226a2ba98ef4ff014a7045cb88d59f9c3de31",
+            url: None,
+        },
+    },
+    Model {
+        id: "hebrew",
+        name: "Hebrew",
+        note: "Community model, slower the the rest",
+        prep: Prep {
+            stretch: Some(Stretch {
+                factor: 1.6,
+                cap: 960.0,
+            }),
+            pad_background: true,
+            logical_order: true,
+        },
+        recognizer: Asset {
+            file: "hebrew_svtrv2_ctc.int8.onnx",
+            size: 19_781_392,
+            sha256: "c1121cc6470eefe091cfaa72cd72ee5d257f9adde57badb1bbf54297622830d7",
+            url: Some(
+                "https://huggingface.co/Rivok/paddleocr-hebrew/resolve/c6bfad5d207024ef66927dd5d061308cb407a496/server-svtrv2/ctc.int8.onnx",
+            ),
+        },
+        dict: Asset {
+            file: "hebrew_charset_v2f.txt",
+            size: 280,
+            sha256: "1bdb9e6baaf155ba0661c1a0687bd84ad2bb140a912e0a7c8e5c10eb496b4766",
+            url: Some(
+                "https://huggingface.co/Rivok/paddleocr-hebrew/resolve/c6bfad5d207024ef66927dd5d061308cb407a496/charset_v2f.txt",
+            ),
         },
     },
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ModelFiles {
     pub detector: PathBuf,
     pub recognizer: PathBuf,
     pub dict: PathBuf,
+    pub prep: Prep,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -294,6 +378,7 @@ impl OcrModels {
             detector: dir.join(DETECTOR.file),
             recognizer: dir.join(model.recognizer.file),
             dict: dir.join(model.dict.file),
+            prep: model.prep,
         })
     }
 
@@ -469,6 +554,7 @@ fn recommended_for_locale() -> usize {
     let lang = locale.split(['_', '.', '@']).next().unwrap_or_default();
 
     let id = match lang {
+        "he" | "iw" => "hebrew",
         "ru" | "uk" | "be" | "bg" | "sr" | "mk" | "kk" | "ky" | "tg" | "mn" => "cyrillic",
         "ar" | "fa" | "ur" | "ps" | "ug" => "arabic",
         "hi" | "mr" | "ne" | "sa" | "mai" | "bho" => "devanagari",

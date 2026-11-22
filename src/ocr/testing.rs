@@ -128,6 +128,7 @@ pub fn files(model: &str) -> ModelFiles {
         detector: PathBuf::from("/models/det.onnx"),
         recognizer: PathBuf::from(format!("/models/{model}.onnx")),
         dict: PathBuf::from(format!("/models/{model}.txt")),
+        prep: super::models::Prep::NONE,
     }
 }
 

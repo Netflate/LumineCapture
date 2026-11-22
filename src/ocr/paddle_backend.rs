@@ -25,7 +25,7 @@ use crate::config::OcrFilter;
 
 use super::layout;
 use super::lookalikes;
-use super::models::ModelFiles;
+use super::models::{ModelFiles, Prep};
 use super::{OcrBackend, OcrError, OcrImage, OcrLine, OcrText};
 
 type Recognizer = TaskPredictorCore<TextRecognitionTask>;
@@ -35,6 +35,7 @@ type Recognizer = TaskPredictorCore<TextRecognitionTask>;
 pub struct PaddleBackend {
     detector: TextDetectionPredictor,
     recognizer: Recognizer,
+    prep: Prep,
 }
 
 impl PaddleBackend {
@@ -123,6 +124,7 @@ impl PaddleBackend {
         Ok(Self {
             detector,
             recognizer,
+            prep: files.prep,
         })
     }
 }
@@ -347,7 +349,7 @@ impl OcrBackend for PaddleBackend {
             if cancelled() {
                 return Err(super::CANCELLED.into());
             }
-            reads.push(recognize_one(&self.recognizer, crop));
+            reads.push(recognize_one(&self.recognizer, crop, self.prep));
         }
         let recognize_ms = ms(stage);
 
@@ -482,15 +484,57 @@ fn ms(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0
 }
 
-fn recognize_one(recognizer: &Recognizer, crop: &image::RgbImage) -> Read {
-    let Ok(mut out) = recognizer.predict(ImageTaskInput::new(vec![crop.clone()])) else {
+fn recognize_one(recognizer: &Recognizer, crop: &image::RgbImage, prep: Prep) -> Read {
+    let stretched = prep.stretch.map_or_else(
+        || crop.clone(),
+        |s| {
+            let base = REC_HEIGHT * crop.width() as f32 / crop.height().max(1) as f32;
+            let target = (base * s.factor).min(base.max(s.cap));
+            let width = (crop.width() as f32 * target / base).round().max(1.0) as u32;
+            image::imageops::resize(
+                crop,
+                width,
+                crop.height(),
+                image::imageops::FilterType::CatmullRom,
+            )
+        },
+    );
+    let content_w = stretched.width();
+    let min_w = (REC_WIDTH * stretched.height() as f32 / REC_HEIGHT).ceil() as u32;
+    let resized = if prep.pad_background && content_w < min_w {
+        let mut padded =
+            image::RgbImage::from_pixel(min_w, stretched.height(), border_median(&stretched));
+        image::imageops::replace(&mut padded, &stretched, 0, 0);
+        padded
+    } else {
+        stretched
+    };
+    let Ok(mut out) = recognizer.predict(ImageTaskInput::new(vec![resized.clone()])) else {
         return Read::default();
     };
     let steps = out.sequence_lengths.first().copied().unwrap_or(0);
-    let positions = out.char_positions.drain(..).next().unwrap_or_default();
+    let mut positions = out.char_positions.drain(..).next().unwrap_or_default();
+    let mut text = out.texts.drain(..).next().unwrap_or_default();
+    positions = to_crop_space(positions, steps, resized.width(), resized.height());
+    if prep.pad_background && resized.width() > content_w {
+        let scale = resized.width() as f32 / content_w.max(1) as f32;
+        for position in &mut positions {
+            *position = (*position * scale).clamp(0.0, 1.0);
+        }
+    }
+    if prep.logical_order {
+        text = super::bidi::to_visual(&text);
+        let count = text.chars().count();
+        if positions.len() == count {
+            for position in &mut positions {
+                *position = 1.0 - *position;
+            }
+            positions.sort_by(f32::total_cmp);
+        }
+    }
     Read {
-        text: out.texts.drain(..).next().unwrap_or_default(),
-        positions: to_crop_space(positions, steps, crop.width(), crop.height()),
+        text,
+        positions,
         confidence: out.scores.first().copied().unwrap_or(0.0),
     }
 }

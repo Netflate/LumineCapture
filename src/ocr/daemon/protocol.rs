@@ -15,7 +15,7 @@ use tiny_skia::Rect;
 use crate::ocr::models::ModelFiles;
 use crate::ocr::{OcrImage, OcrLine, OcrText};
 
-pub const PROTO: u16 = 1;
+pub const PROTO: u16 = 2;
 /// `Recognize` frame payload
 ///  full desktop screen capture spanning multiple display monitors.
 pub const MAX_FRAME: usize = 256 * 1024 * 1024;
@@ -131,6 +131,13 @@ pub fn write_request(w: &mut impl Write, request: Outgoing) -> io::Result<()> {
             body.path(&files.detector);
             body.path(&files.recognizer);
             body.path(&files.dict);
+            body.u8(u8::from(files.prep.stretch.is_some()));
+            if let Some(stretch) = files.prep.stretch {
+                body.f32(stretch.factor);
+                body.f32(stretch.cap);
+            }
+            body.u8(u8::from(files.prep.pad_background));
+            body.u8(u8::from(files.prep.logical_order));
             body.send(w, tag::LOAD)
         }
         Outgoing::Recognize(image) => write_image(w, image),
@@ -157,6 +164,18 @@ pub fn read_request(r: &mut impl Read) -> Result<Request, ProtoError> {
             detector: c.path()?,
             recognizer: c.path()?,
             dict: c.path()?,
+            prep: crate::ocr::models::Prep {
+                stretch: if c.u8()? != 0 {
+                    Some(crate::ocr::models::Stretch {
+                        factor: c.f32()?,
+                        cap: c.f32()?,
+                    })
+                } else {
+                    None
+                },
+                pad_background: c.u8()? != 0,
+                logical_order: c.u8()? != 0,
+            },
         }),
         tag::STATUS => Request::Status,
         tag::SHUTDOWN => Request::Shutdown,
@@ -598,6 +617,7 @@ mod tests {
             detector: PathBuf::from(OsStr::from_bytes(b"/m/\xff\xfe.onnx")),
             recognizer: PathBuf::from("/m/r.onnx"),
             dict: PathBuf::from("/m/d.txt"),
+            prep: crate::ocr::models::Prep::NONE,
         };
         let bytes = encode_request(Outgoing::Load(&files));
         match read_request(&mut bytes.as_slice()).unwrap() {

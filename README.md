@@ -314,6 +314,7 @@ Scrolling capture comes from [jswysnemc](https://github.com/jswysnemc), the auth
 A lot of the reference for this project, including the layout of this README, was taken from [Spectacle](https://invent.kde.org/graphics/spectacle) and [Flameshot](https://github.com/flameshot-org/flameshot). Thanks to both projects and everyone who works on them.
 
 OCR runs [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv5 models through [ONNX Runtime](https://onnxruntime.ai), via [oar-ocr](https://github.com/GreatV/oar-ocr), whose releases also host the models.
+The Hebrew recognizer is [Rivok/paddleocr-hebrew](https://huggingface.co/Rivok/paddleocr-hebrew) (Apache-2.0).
 
 ## Roadmap (of noticeable features)
 

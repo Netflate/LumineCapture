@@ -76,6 +76,11 @@ pub fn to_logical(visual: &str) -> String {
     out
 }
 
+pub fn to_visual(logical: &str) -> String {
+    // This transform is its own inverse for the supported bidi runs.
+    to_logical(logical)
+}
+
 fn mirror(c: char) -> char {
     match c {
         '(' => ')',
