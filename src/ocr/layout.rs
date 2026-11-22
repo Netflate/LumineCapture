@@ -25,19 +25,17 @@ pub(super) struct Block {
     pub(super) bounds: Rect,
 }
 
-// Groups text boxes on the same line into a single crop area.
-//
-// The OCR detector splits lines at wide spaces (tabs, columns). Merging them back
-// together prevents split selections and avoids making multiple slow OCR calls.
+// Groups text boxes into lines and smaller pieces. Pieces make better OCR crops,
+// while keeping their line together preserves reading order across wide gaps.
 //
 // How it works:
 // 1. Groups boxes into rows by their vertical center.
-// 2. Splits a row only if there is a huge gap (a real second column) or `divided` sees a rule in it.
-// 3. Returns the grouped box indices, ordered left to right.
+// 2. Splits lines at column gaps or rules, and subdivides them at smaller piece gaps.
+// 3. Returns lines of left-to-right pieces, each containing box indices.
 pub(super) fn row_groups(
     rects: &[Rect],
     divided: impl Fn(&Rect, &Rect) -> bool,
-) -> Vec<Vec<usize>> {
+) -> Vec<Vec<Vec<usize>>> {
     let n = rects.len();
     if n == 0 {
         return Vec::new();
@@ -64,17 +62,21 @@ pub(super) fn row_groups(
         }
     }
 
-    let mut groups: Vec<Vec<usize>> = Vec::with_capacity(rows.len());
+    let mut groups: Vec<Vec<Vec<usize>>> = Vec::with_capacity(rows.len());
     for mut row in rows {
         row.sort_by(|&a, &b| rects[a].left().total_cmp(&rects[b].left()));
+        let mut line: Vec<Vec<usize>> = Vec::new();
         let mut current: Vec<usize> = Vec::new();
         let mut reach_box = 0;
         for i in row {
-            if !current.is_empty()
-                && (rects[i].left() - rects[reach_box].right() >= cfg.row_split_gap * unit
-                    || divided(&rects[reach_box], &rects[i]))
-            {
-                groups.push(std::mem::take(&mut current));
+            if !current.is_empty() {
+                let gap = rects[i].left() - rects[reach_box].right();
+                if gap >= cfg.row_split_gap * unit || divided(&rects[reach_box], &rects[i]) {
+                    line.push(std::mem::take(&mut current));
+                    groups.push(std::mem::take(&mut line));
+                } else if gap >= cfg.row_piece_gap * unit {
+                    line.push(std::mem::take(&mut current));
+                }
             }
             if current.is_empty() || rects[i].right() > rects[reach_box].right() {
                 reach_box = i;
@@ -82,7 +84,10 @@ pub(super) fn row_groups(
             current.push(i);
         }
         if !current.is_empty() {
-            groups.push(current);
+            line.push(current);
+        }
+        if !line.is_empty() {
+            groups.push(line);
         }
     }
     groups
@@ -311,5 +316,28 @@ impl UnionFind {
         if ra != rb {
             self.parent[ra] = rb;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(left: f32, right: f32) -> Rect {
+        Rect::from_ltrb(left, 0.0, right, 10.0).unwrap()
+    }
+
+    #[test]
+    fn a_piece_gap_splits_the_crop_but_not_the_line() {
+        let rects = [
+            rect(0.0, 30.0),
+            rect(32.0, 60.0),
+            rect(80.0, 110.0),
+            rect(160.0, 190.0),
+        ];
+        assert_eq!(
+            row_groups(&rects, |_, _| false),
+            vec![vec![vec![0, 1], vec![2]], vec![vec![3]]]
+        );
     }
 }

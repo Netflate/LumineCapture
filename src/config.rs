@@ -646,6 +646,7 @@ section!(OcrLayout {
     block_align: f32 = 0.35,
     row_tolerance: f32 = 0.6,
     row_split_gap: f32 = 4.0,
+    row_piece_gap: f32 = 1.5,
     column_gutter: f32 = 6.0,
 });
 
@@ -1225,6 +1226,7 @@ block_overlap = 0.5
 block_align = 0.35
 row_tolerance = 0.6
 row_split_gap = 4.0
+row_piece_gap = 1.5
 column_gutter = 6.0
 
 [ocr.detect]

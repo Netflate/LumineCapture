@@ -303,49 +303,48 @@ impl OcrBackend for PaddleBackend {
             .filter(|&i| !is_speck(&boxes[i], body_height))
             .collect();
 
-        // One crop per visual line rather than per detection box: the detector
-        // splits a line wherever the spacing widens, and each extra call costs
-        // a fixed ~9ms on top of the per-pixel work.
+        // Recognize pieces independently, then restore each visual line below
         let rows = layout::row_groups(
             &keep.iter().map(|&i| boxes[i]).collect::<Vec<_>>(),
             |a, b| has_rule(&img, a, b),
         );
-        let mut rects: Vec<Rect> = Vec::with_capacity(rows.len());
-        let mut crops: Vec<image::RgbImage> = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let members: Vec<usize> = row.iter().map(|&r| keep[r]).collect();
-            let crop = if let [only] = members[..] {
-                // A lone box may be skewed, so go through the quad.
-                match get_rotate_crop_image(&img, &quads[only]) {
-                    Ok(crop) => crop,
-                    Err(_) => continue,
-                }
-            } else {
-                match axis_aligned_crop(&img, &union_of(&members, &boxes)) {
-                    Some(crop) => crop,
-                    None => continue,
-                }
-            };
-            let merged = union_of(&members, &boxes);
-            let Some(global) = Rect::from_ltrb(
-                merged.left() + ox,
-                merged.top() + oy,
-                merged.right() + ox,
-                merged.bottom() + oy,
-            ) else {
-                continue;
-            };
-            rects.push(global);
-            crops.push(crop);
+        let piece_count: usize = rows.iter().map(Vec::len).sum();
+        let mut pieces: Vec<(usize, Rect, image::RgbImage)> = Vec::with_capacity(piece_count);
+        for (line_idx, row) in rows.iter().enumerate() {
+            for piece in row {
+                let members: Vec<usize> = piece.iter().map(|&r| keep[r]).collect();
+                let crop = if let [only] = members[..] {
+                    // A lone box may be skewed, so go through the quad.
+                    match get_rotate_crop_image(&img, &quads[only]) {
+                        Ok(crop) => crop,
+                        Err(_) => continue,
+                    }
+                } else {
+                    match axis_aligned_crop(&img, &union_of(&members, &boxes)) {
+                        Some(crop) => crop,
+                        None => continue,
+                    }
+                };
+                let merged = union_of(&members, &boxes);
+                let Some(global) = Rect::from_ltrb(
+                    merged.left() + ox,
+                    merged.top() + oy,
+                    merged.right() + ox,
+                    merged.bottom() + oy,
+                ) else {
+                    continue;
+                };
+                pieces.push((line_idx, global, crop));
+            }
         }
         let crop_ms = ms(stage);
-        if crops.is_empty() {
+        if pieces.is_empty() {
             return Ok(OcrText::default());
         }
 
         let stage = Instant::now();
-        let mut reads: Vec<Read> = Vec::with_capacity(crops.len());
-        for crop in &crops {
+        let mut reads: Vec<Read> = Vec::with_capacity(pieces.len());
+        for (_, _, crop) in &pieces {
             if cancelled() {
                 return Err(super::CANCELLED.into());
             }
@@ -354,31 +353,34 @@ impl OcrBackend for PaddleBackend {
         let recognize_ms = ms(stage);
 
         let stage = Instant::now();
-        let mut lines: Vec<OcrLine> = rects
-            .into_iter()
-            .zip(reads)
-            .filter(|(bounds, read)| !is_noise(bounds, read, body_height))
-            .map(|(bounds, mut read)| {
-                read.text = super::tamil::normalize(&read.text, &mut read.positions);
-                let text = if crate::config::get().ocr.lookalikes {
-                    lookalikes::fix(&read.text)
-                } else {
-                    read.text
-                };
-                let char_x = char_boundaries(&bounds, &text, &read.positions);
-                OcrLine {
-                    text,
-                    bounds,
-                    char_x,
-                }
-            })
+        let mut piece_lines: Vec<Vec<OcrLine>> = (0..rows.len()).map(|_| Vec::new()).collect();
+        for ((line_idx, bounds, _), mut read) in pieces.into_iter().zip(reads) {
+            if is_noise(&bounds, &read, body_height) {
+                continue;
+            }
+            read.text = super::tamil::normalize(&read.text, &mut read.positions);
+            let text = if crate::config::get().ocr.lookalikes {
+                lookalikes::fix(&read.text)
+            } else {
+                read.text
+            };
+            let char_x = char_boundaries(&bounds, &text, &read.positions);
+            let line = OcrLine {
+                text,
+                bounds,
+                char_x,
+            };
             // recognizer's positions are fractions of the unclipped crop
             // this is why its on purpose after char_boundaries
-            .filter_map(|line| match area {
+            let line = match area {
                 Some(area) => clip_line(line, area),
                 None => Some(line),
-            })
-            .collect();
+            };
+            if let Some(line) = line {
+                piece_lines[line_idx].push(line);
+            }
+        }
+        let mut lines: Vec<OcrLine> = piece_lines.into_iter().filter_map(merge_pieces).collect();
         lines.sort_by(|a, b| {
             a.bounds
                 .top()
@@ -404,7 +406,7 @@ impl OcrBackend for PaddleBackend {
             detect_ms,
             crop_ms,
             boxes.len(),
-            crops.len(),
+            piece_count,
             recognize_ms,
             sort_ms,
         );
@@ -650,6 +652,26 @@ fn union_of(members: &[usize], boxes: &[Rect]) -> Rect {
     Rect::from_ltrb(l, t, r, b).unwrap_or(boxes[members[0]])
 }
 
+fn merge_pieces(pieces: Vec<OcrLine>) -> Option<OcrLine> {
+    let mut pieces = pieces.into_iter();
+    let merged = pieces.next()?;
+    let mut text = merged.text;
+    let mut bounds = merged.bounds;
+    let mut char_x = merged.char_x;
+    for piece in pieces {
+        text.push(' ');
+        text.push_str(&piece.text);
+        bounds = layout::union_rect(Some(bounds), piece.bounds).unwrap_or(bounds);
+        char_x.extend(piece.char_x);
+    }
+    debug_assert_eq!(char_x.len(), text.chars().count() + 1);
+    Some(OcrLine {
+        text,
+        bounds,
+        char_x,
+    })
+}
+
 /// Cut `rect` out of `img`, clamped to the image.
 fn axis_aligned_crop(img: &image::RgbImage, rect: &Rect) -> Option<image::RgbImage> {
     let x = rect.left().floor().max(0.0) as u32;
@@ -805,6 +827,35 @@ fn advance(c: char) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn merging_pieces_joins_text_bounds_and_boundaries() {
+        let merged = merge_pieces(vec![
+            OcrLine {
+                text: "abc".into(),
+                bounds: Rect::from_ltrb(0.0, 1.0, 20.0, 10.0).unwrap(),
+                char_x: vec![0.0, 5.0, 10.0, 20.0],
+            },
+            OcrLine {
+                text: "de".into(),
+                bounds: Rect::from_ltrb(30.0, 2.0, 50.0, 12.0).unwrap(),
+                char_x: vec![30.0, 40.0, 50.0],
+            },
+        ])
+        .unwrap();
+        assert_eq!(merged.text, "abc de");
+        assert_eq!(
+            (
+                merged.bounds.left(),
+                merged.bounds.top(),
+                merged.bounds.right(),
+                merged.bounds.bottom()
+            ),
+            (0.0, 1.0, 50.0, 12.0)
+        );
+        assert_eq!(merged.char_x, vec![0.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0]);
+        assert_eq!(merged.char_x.len(), merged.text.chars().count() + 1);
+    }
 
     #[test]
     fn outer_boundaries_sit_on_the_box_edges() {
