@@ -43,6 +43,7 @@ pub mod models;
 pub mod paddle_backend;
 pub mod runtime;
 pub mod settings;
+pub mod tamil;
 #[cfg(test)]
 pub mod testing;
 pub mod view;
@@ -93,6 +94,24 @@ pub fn is_mark(c: char) -> bool {
             | 0x064B..=0x065F
             | 0x0670
             | 0x06D6..=0x06ED
+            | 0x0900..=0x0902
+            | 0x093A
+            | 0x093C
+            | 0x0941..=0x0948
+            | 0x094D
+            | 0x0951..=0x0957
+            | 0x0962..=0x0963
+            | 0x0B82
+            | 0x0BC0
+            | 0x0BCD
+            | 0x0C00
+            | 0x0C04
+            | 0x0C3C
+            | 0x0C3E..=0x0C40
+            | 0x0C46..=0x0C48
+            | 0x0C4A..=0x0C4D
+            | 0x0C55..=0x0C56
+            | 0x0C62..=0x0C63
             | 0x0E31
             | 0x0E34..=0x0E3A
             | 0x0E47..=0x0E4E

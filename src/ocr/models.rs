@@ -142,6 +142,51 @@ pub const MODELS: &[Model] = &[
             sha256: "57f5406f94bb6688fb7077f7be65f08bbd71cecf48c01ea26c522cb5c4836b7a",
         },
     },
+    Model {
+        id: "devanagari",
+        name: "Devanagari",
+        note: "Hindi, Marathi, Nepali",
+        recognizer: Asset {
+            file: "devanagari_pp-ocrv5_mobile_rec.onnx",
+            size: 7_939_902,
+            sha256: "b3d50774dfbec6ae02249ff79a925431a4381c8c6f86d342ff6e7b63e5fefa77",
+        },
+        dict: Asset {
+            file: "ppocrv5_devanagari_dict.txt",
+            size: 1_943,
+            sha256: "09c7440bfc5477e5c41052304b6b185aff8c4a5e8b2b4c23c1c706f6fe1ee9fc",
+        },
+    },
+    Model {
+        id: "telugu",
+        name: "Telugu",
+        note: "Telugu script",
+        recognizer: Asset {
+            file: "te_pp-ocrv5_mobile_rec.onnx",
+            size: 7_926_350,
+            sha256: "0957fc03425324d30afcd4342a5708687fd0c885a5c0987cae418e96dd761a60",
+        },
+        dict: Asset {
+            file: "ppocrv5_te_dict.txt",
+            size: 1_831,
+            sha256: "42f83f5d3fdb50778e4fa5b66c58d99a59ab7792151c5e74f34b8ffd7b61c9d6",
+        },
+    },
+    Model {
+        id: "tamil",
+        name: "Tamil",
+        note: "Tamil script",
+        recognizer: Asset {
+            file: "ta_pp-ocrv5_mobile_rec.onnx",
+            size: 7_913_282,
+            sha256: "508d07ac0e1806a8b8857ebf20bd8837d68d962c3fdba030cf0022238ba819b8",
+        },
+        dict: Asset {
+            file: "ppocrv5_ta_dict.txt",
+            size: 1_723,
+            sha256: "85b541352ae18dc6ba6d47152d8bf8adff6b0266e605d2eef2990c1bf466117b",
+        },
+    },
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -426,6 +471,9 @@ fn recommended_for_locale() -> usize {
     let id = match lang {
         "ru" | "uk" | "be" | "bg" | "sr" | "mk" | "kk" | "ky" | "tg" | "mn" => "cyrillic",
         "ar" | "fa" | "ur" | "ps" | "ug" => "arabic",
+        "hi" | "mr" | "ne" | "sa" | "mai" | "bho" => "devanagari",
+        "ta" => "tamil",
+        "te" => "telugu",
         "el" => "greek",
         "zh" | "ja" => "chinese",
         "ko" => "korean",

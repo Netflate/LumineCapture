@@ -356,7 +356,8 @@ impl OcrBackend for PaddleBackend {
             .into_iter()
             .zip(reads)
             .filter(|(bounds, read)| !is_noise(bounds, read, body_height))
-            .map(|(bounds, read)| {
+            .map(|(bounds, mut read)| {
+                read.text = super::tamil::normalize(&read.text, &mut read.positions);
                 let text = if crate::config::get().ocr.lookalikes {
                     lookalikes::fix(&read.text)
                 } else {
