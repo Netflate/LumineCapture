@@ -832,6 +832,16 @@ pub fn handle_scroll(
     dirty_mask: &mut u32,
 ) {
     let local = editor_state.input.pointer.local;
+    if super::panels::model::scroll_model_popover(
+        editor_state,
+        delta_y,
+        wheel.map(|(_, y)| y),
+        dirty_mask,
+    ) {
+        apply_damage_rects(editor_state, dirty_mask);
+        return;
+    }
+
     let delta_y = delta_y * crate::config::get().input.scroll_sensitivity;
 
     if editor_state.color_popover.open

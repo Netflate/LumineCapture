@@ -429,6 +429,7 @@ section!(ModelPicker {
     title_height: f32 = 30.0,
     title_gap: f32 = 4.0,
     row_height: f32 = 44.0,
+    visible_rows: f32 = 5.5,
     row_padding: f32 = 10.0,
     name_top: f32 = 5.0,
     name_height: f32 = 20.0,
@@ -997,6 +998,8 @@ padding = 8.0
 title_height = 30.0
 title_gap = 4.0
 row_height = 44.0
+# visible rows in the scrollable language list.
+visible_rows = 5.5
 row_padding = 10.0
 name_top = 5.0
 name_height = 20.0

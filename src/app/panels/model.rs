@@ -95,7 +95,54 @@ fn sync_languages_button(editor_state: &mut EditorState, dirty_mask: &mut u32) {
 
 pub fn toggle_model_popover(editor_state: &mut EditorState, dirty_mask: &mut u32) {
     editor_state.model_popover.open = !editor_state.model_popover.open;
+    if editor_state.model_popover.open {
+        let active = editor_state.ocr.models.active().unwrap_or(0) as f32;
+        let cfg = crate::ui::model_popover::cfg();
+        let top = active * cfg.row_height;
+        let bottom = top + cfg.row_height;
+        let viewport = cfg.visible_rows.min(MODELS.len() as f32) * cfg.row_height;
+        if top < editor_state.model_popover.scroll {
+            editor_state.model_popover.scroll = top;
+        } else if bottom > editor_state.model_popover.scroll + viewport {
+            editor_state.model_popover.scroll = bottom - viewport;
+        }
+    }
     update_model_popover(editor_state, dirty_mask);
+}
+
+pub fn scroll_model_popover(
+    editor_state: &mut EditorState,
+    delta: f32,
+    wheel: Option<f32>,
+    dirty_mask: &mut u32,
+) -> bool {
+    if !editor_state.model_popover.open
+        || !editor_state
+            .model_popover
+            .hit_test(editor_state.input.pointer.local)
+    {
+        return false;
+    }
+    let cfg = crate::ui::model_popover::cfg();
+    let rows = MODELS.len() as f32;
+    let viewport = cfg.visible_rows.min(rows) * cfg.row_height;
+    let max_scroll = (rows * cfg.row_height - viewport).max(0.0);
+    let amount = wheel.map_or(delta, |clicks| clicks * cfg.row_height);
+    let old = editor_state.model_popover.scroll;
+    editor_state.model_popover.scroll = (old - amount).clamp(0.0, max_scroll);
+    let changed = old != editor_state.model_popover.scroll;
+    if changed {
+        editor_state.model_popover.dirty = true;
+        if let Some(rect) = editor_state.model_popover.rect() {
+            crate::ui::panel::emit_panel_damage(
+                rect,
+                editor_state.model_popover.monitor_idx,
+                &mut editor_state.damage_rects,
+                dirty_mask,
+            );
+        }
+    }
+    true
 }
 
 pub fn close_model_popover(editor_state: &mut EditorState, dirty_mask: &mut u32) {

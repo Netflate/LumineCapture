@@ -68,36 +68,6 @@ pub const MODELS: &[Model] = &[
         },
     },
     Model {
-        id: "arabic",
-        name: "Arabic",
-        note: "Arabic, Persian, Urdu",
-        recognizer: Asset {
-            file: "arabic_pp-ocrv5_mobile_rec.onnx",
-            size: 8_026_538,
-            sha256: "2768206d9a0ce48eba45b59619184e18161dde8f44115f029920ca17a9dc0384",
-        },
-        dict: Asset {
-            file: "ppocrv5_arabic_dict.txt",
-            size: 2_369,
-            sha256: "7f92f7dbb9b75a4787a83bfb4f6d14a8ab515525130c9d40a9036f61cf6999e9",
-        },
-    },
-    Model {
-        id: "greek",
-        name: "Greek",
-        note: "Modern Greek",
-        recognizer: Asset {
-            file: "el_pp-ocrv5_mobile_rec.onnx",
-            size: 7_836_326,
-            sha256: "5a4a020e48e8783e035e1af135423c2161a363acab9ef16e48238c3d181f0f71",
-        },
-        dict: Asset {
-            file: "ppocrv5_el_dict.txt",
-            size: 1_103,
-            sha256: "31defc62c0c3ad3674a82da6192226a2ba98ef4ff014a7045cb88d59f9c3de31",
-        },
-    },
-    Model {
         id: "chinese",
         name: "Chinese & Japanese",
         note: "Hanzi, kanji and kana",
@@ -128,18 +98,18 @@ pub const MODELS: &[Model] = &[
         },
     },
     Model {
-        id: "thai",
-        name: "Thai",
-        note: "Thai script",
+        id: "arabic",
+        name: "Arabic",
+        note: "Arabic, Persian, Urdu",
         recognizer: Asset {
-            file: "th_pp-ocrv5_mobile_rec.onnx",
-            size: 7_918_606,
-            sha256: "5f6ee21242691681261fee01bc39867da9cc8ff9b889f2f048b3cb7f74380217",
+            file: "arabic_pp-ocrv5_mobile_rec.onnx",
+            size: 8_026_538,
+            sha256: "2768206d9a0ce48eba45b59619184e18161dde8f44115f029920ca17a9dc0384",
         },
         dict: Asset {
-            file: "ppocrv5_th_dict.txt",
-            size: 1_767,
-            sha256: "57f5406f94bb6688fb7077f7be65f08bbd71cecf48c01ea26c522cb5c4836b7a",
+            file: "ppocrv5_arabic_dict.txt",
+            size: 2_369,
+            sha256: "7f92f7dbb9b75a4787a83bfb4f6d14a8ab515525130c9d40a9036f61cf6999e9",
         },
     },
     Model {
@@ -185,6 +155,36 @@ pub const MODELS: &[Model] = &[
             file: "ppocrv5_ta_dict.txt",
             size: 1_723,
             sha256: "85b541352ae18dc6ba6d47152d8bf8adff6b0266e605d2eef2990c1bf466117b",
+        },
+    },
+    Model {
+        id: "thai",
+        name: "Thai",
+        note: "Thai script",
+        recognizer: Asset {
+            file: "th_pp-ocrv5_mobile_rec.onnx",
+            size: 7_918_606,
+            sha256: "5f6ee21242691681261fee01bc39867da9cc8ff9b889f2f048b3cb7f74380217",
+        },
+        dict: Asset {
+            file: "ppocrv5_th_dict.txt",
+            size: 1_767,
+            sha256: "57f5406f94bb6688fb7077f7be65f08bbd71cecf48c01ea26c522cb5c4836b7a",
+        },
+    },
+    Model {
+        id: "greek",
+        name: "Greek",
+        note: "",
+        recognizer: Asset {
+            file: "el_pp-ocrv5_mobile_rec.onnx",
+            size: 7_836_326,
+            sha256: "5a4a020e48e8783e035e1af135423c2161a363acab9ef16e48238c3d181f0f71",
+        },
+        dict: Asset {
+            file: "ppocrv5_el_dict.txt",
+            size: 1_103,
+            sha256: "31defc62c0c3ad3674a82da6192226a2ba98ef4ff014a7045cb88d59f9c3de31",
         },
     },
 ];

@@ -1,4 +1,4 @@
-use tiny_skia::Rect;
+use tiny_skia::{Pixmap, Rect};
 
 use crate::ocr::models::{MODELS, ModelStatus};
 use crate::renderer::Painter;
@@ -6,7 +6,8 @@ use crate::renderer::text::TextStyle;
 use crate::theme::{Rgba, color, font, radius, stroke};
 use crate::ui::icons;
 use crate::ui::model_popover::{
-    ModelPopover, ModelPopoverElement, ModelRow, button_geom, cfg, note_font_size, row_geom,
+    ModelPopover, ModelPopoverElement, ModelRow, button_geom, cfg, list_viewport, note_font_size,
+    row_geom,
 };
 use crate::ui::panel::UiPanel;
 
@@ -33,14 +34,14 @@ pub fn draw_model_popover(p: &mut Painter, popover: &mut ModelPopover) {
 }
 
 fn draw_content(p: &mut Painter, popover: &ModelPopover) {
-    let cfg = cfg();
+    let picker_cfg = cfg();
     let (w, h) = popover.size;
     if let Some(bg) = Rect::from_xywh(0.0, 0.0, w, h) {
-        p.fill_rounded(bg, radius::panel(), cfg.background.get());
+        p.fill_rounded(bg, radius::panel(), picker_cfg.background.get());
     }
 
-    let title_x = cfg.padding + cfg.row_padding;
-    let title_w = cfg.width - title_x * 2.0;
+    let title_x = picker_cfg.padding + picker_cfg.row_padding;
+    let title_w = picker_cfg.width - title_x * 2.0;
     let no_model = popover
         .rows
         .iter()
@@ -57,25 +58,66 @@ fn draw_content(p: &mut Painter, popover: &ModelPopover) {
     for &(text, text_color, size) in parts {
         if let Some(rect) = Rect::from_xywh(
             x,
-            cfg.padding,
+            picker_cfg.padding,
             (title_x + title_w - x).max(1.0),
-            cfg.title_height,
+            picker_cfg.title_height,
         ) {
             p.text(rect, text, TextStyle::new(size, text_color.color()));
         }
         // title_gap: between the title's dot and its highlighted part
-        x += p.measure(text, size) + cfg.title_gap;
+        x += p.measure(text, size) + picker_cfg.title_gap;
     }
 
-    for (idx, row) in popover.rows.iter().enumerate() {
-        draw_row(p, idx, *row, popover.hovered);
+    let Some(viewport) = list_viewport() else {
+        return;
+    };
+    let scale = p.scale();
+    let vw = (viewport.width() * scale).ceil().max(1.0) as u32;
+    let vh = (viewport.height() * scale).ceil().max(1.0) as u32;
+    let Some(mut clipped) = Pixmap::new(vw, vh) else {
+        return;
+    };
+    {
+        let mut list = p
+            .sub(&mut clipped)
+            .with_origin((viewport.left(), viewport.top()));
+        for (idx, row) in popover.rows.iter().enumerate() {
+            draw_row(&mut list, idx, *row, popover.hovered, popover.scroll);
+        }
+    }
+    p.draw_pixmap(
+        (viewport.left() * scale).round() as i32,
+        (viewport.top() * scale).round() as i32,
+        &clipped,
+    );
+
+    let full = picker_cfg.row_height * MODELS.len() as f32;
+    if full > viewport.height() {
+        let thumb_h = (viewport.height() * viewport.height() / full).max(12.0);
+        let track = (viewport.height() - thumb_h).max(0.0);
+        let max_scroll = full - viewport.height();
+        let thumb_y = viewport.top() + track * popover.scroll / max_scroll;
+        if let Some(thumb) = Rect::from_xywh(
+            picker_cfg.width - picker_cfg.padding - 2.0,
+            thumb_y,
+            2.0,
+            thumb_h,
+        ) {
+            p.fill_rounded(thumb, 1.0, color::foreground().with_alpha(90).color());
+        }
     }
 }
 
-fn draw_row(p: &mut Painter, idx: usize, row: ModelRow, hovered: Option<ModelPopoverElement>) {
+fn draw_row(
+    p: &mut Painter,
+    idx: usize,
+    row: ModelRow,
+    hovered: Option<ModelPopoverElement>,
+    scroll: f32,
+) {
     let (Some(rect), Some(button), Some(model)) = (
-        row_geom((0.0, 0.0), idx),
-        button_geom((0.0, 0.0), idx),
+        row_geom((0.0, 0.0), idx, scroll),
+        button_geom((0.0, 0.0), idx, scroll),
         MODELS.get(idx),
     ) else {
         return;

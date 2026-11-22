@@ -18,7 +18,17 @@ pub fn note_font_size() -> f32 {
 
 pub fn height() -> f32 {
     let c = cfg();
-    c.padding * 2.0 + c.title_height + c.row_height * MODELS.len() as f32
+    c.padding * 2.0 + c.title_height + c.row_height * c.visible_rows.min(MODELS.len() as f32)
+}
+
+pub fn list_viewport() -> Option<Rect> {
+    let c = cfg();
+    Rect::from_xywh(
+        c.padding,
+        c.padding + c.title_height,
+        c.width - c.padding * 2.0,
+        c.row_height * c.visible_rows.min(MODELS.len() as f32),
+    )
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -50,19 +60,19 @@ pub struct ModelRow {
     pub recommended: bool,
 }
 
-pub fn row_geom(origin: (f32, f32), idx: usize) -> Option<Rect> {
+pub fn row_geom(origin: (f32, f32), idx: usize, scroll: f32) -> Option<Rect> {
     let c = cfg();
     Rect::from_xywh(
         origin.0 + c.padding,
-        origin.1 + c.padding + c.title_height + idx as f32 * c.row_height,
+        origin.1 + c.padding + c.title_height + idx as f32 * c.row_height - scroll,
         c.width - c.padding * 2.0,
         c.row_height,
     )
 }
 
-pub fn button_geom(origin: (f32, f32), idx: usize) -> Option<Rect> {
+pub fn button_geom(origin: (f32, f32), idx: usize, scroll: f32) -> Option<Rect> {
     let c = cfg();
-    let row = row_geom(origin, idx)?;
+    let row = row_geom(origin, idx, scroll)?;
     Rect::from_xywh(
         row.right() - c.row_padding / 2.0 - c.button_size,
         row.top() + (c.row_height - c.button_size) / 2.0,
@@ -88,6 +98,7 @@ pub struct ModelPopover {
 
     pub open: bool,
     pub dirty: bool,
+    pub scroll: f32,
 
     pub hovered: Option<ModelPopoverElement>,
     pub last_tick: Option<Instant>,
@@ -112,6 +123,7 @@ impl ModelPopover {
             monitor_idx: 0,
             open: false,
             dirty: false,
+            scroll: 0.0,
             hovered: None,
             last_tick: None,
             rows: Vec::with_capacity(MODELS.len()),
@@ -126,11 +138,19 @@ impl ModelPopover {
         let rect = self.rect()?;
         let origin = (rect.left(), rect.top());
         (0..MODELS.len()).find_map(|idx| {
-            let row = row_geom(origin, idx)?;
-            if !point_in_rect(local, row) {
+            let viewport = list_viewport()?;
+            let row = row_geom(origin, idx, self.scroll)?;
+            let visible = Rect::from_ltrb(
+                row.left().max(origin.0 + viewport.left()),
+                row.top().max(origin.1 + viewport.top()),
+                row.right().min(origin.0 + viewport.right()),
+                row.bottom().min(origin.1 + viewport.bottom()),
+            )?;
+            if !point_in_rect(local, visible) {
                 return None;
             }
-            let on_button = button_geom(origin, idx).is_some_and(|b| point_in_rect(local, b));
+            let on_button = button_geom(origin, idx, self.scroll)
+                .is_some_and(|b| point_in_rect(local, b) && point_in_rect(local, visible));
             Some(if on_button {
                 ModelPopoverElement::Button(idx)
             } else {
