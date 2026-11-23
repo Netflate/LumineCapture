@@ -51,6 +51,7 @@ struct HyprClient {
 
 #[derive(Deserialize)]
 struct HyprWorkspace {
+    #[serde(default)]
     id: i64,
 }
 
