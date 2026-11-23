@@ -121,6 +121,12 @@ impl ToolBehavior for SelectionTool {
                     state.damage_rects.push(DamageZone::Global(old));
                 }
                 state.damage_rects.push(DamageZone::Global(hint));
+            } else if fresh
+                && tiny_zone
+                && state.region()
+                && let Some(old) = state.selection.zone.take()
+            {
+                state.damage_rects.push(DamageZone::Global(old));
             }
             state.end_crop();
 
@@ -228,6 +234,7 @@ fn keep_inside(sel: Rect, bounds: Rect, moving: bool) -> Option<Rect> {
 mod tests {
     use super::*;
     use crate::editor::testing::editor;
+    use crate::types::Mode;
 
     fn right_click(state: &mut EditorState) {
         let mut dirty = 0;
@@ -319,5 +326,30 @@ mod tests {
             Rect::from_xywh(70.0, 0.0, 30.0, 20.0)
         );
         assert_eq!(keep_inside(bounds, bounds, true), Some(bounds));
+    }
+
+    #[test]
+    fn tiny_region_click_is_ignored_and_drag_finishes() {
+        let mut state = editor(false);
+        state.mode = Mode::Region;
+        let mut dirty = 0;
+
+        state.input.pointer.global = (40.0, 50.0);
+        SelectionTool.on_button(&mut state, MouseButton::Left, true, &mut dirty);
+        SelectionTool.on_move(&mut state, (41.0, 51.0), &mut dirty);
+        state.input.pointer.global = (41.0, 51.0);
+        SelectionTool.on_button(&mut state, MouseButton::Left, false, &mut dirty);
+
+        assert_eq!(state.selection.zone, None);
+        assert!(state.finish.is_none());
+
+        state.input.pointer.global = (40.0, 50.0);
+        SelectionTool.on_button(&mut state, MouseButton::Left, true, &mut dirty);
+        SelectionTool.on_move(&mut state, (45.0, 55.0), &mut dirty);
+        state.input.pointer.global = (45.0, 55.0);
+        SelectionTool.on_button(&mut state, MouseButton::Left, false, &mut dirty);
+
+        assert!(state.selection.zone.is_some());
+        assert!(state.finish.is_some());
     }
 }
