@@ -1,0 +1,183 @@
+use std::io::{Read, Write};
+use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use tiny_skia::Rect;
+
+use super::{Found, Snapshot};
+
+#[derive(Deserialize)]
+struct NiriWindow {
+    workspace_id: Option<u64>,
+    layout: NiriLayout,
+}
+
+#[derive(Deserialize)]
+struct NiriLayout {
+    tile_pos_in_workspace_view: Option<(f64, f64)>,
+    window_offset_in_tile: (f64, f64),
+    window_size: (i32, i32),
+}
+
+#[derive(Deserialize)]
+struct NiriWorkspace {
+    id: u64,
+    output: Option<String>,
+    is_active: bool,
+}
+
+#[derive(Deserialize)]
+struct NiriOutput {
+    logical: Option<NiriLogical>,
+}
+
+#[derive(Deserialize)]
+struct NiriLogical {
+    x: i32,
+    y: i32,
+}
+
+#[derive(Deserialize)]
+struct HyprClient {
+    at: (i32, i32),
+    size: (i32, i32),
+    mapped: bool,
+    hidden: bool,
+    workspace: HyprWorkspace,
+}
+
+#[derive(Deserialize)]
+struct HyprWorkspace {
+    id: i64,
+}
+
+#[derive(Deserialize)]
+struct HyprMonitor {
+    #[serde(rename = "activeWorkspace")]
+    active_workspace: HyprWorkspace,
+    #[serde(rename = "specialWorkspace")]
+    special_workspace: HyprWorkspace,
+}
+
+pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
+    if let Some(socket) = std::env::var_os("NIRI_SOCKET") {
+        niri_windows(&socket.to_string_lossy(), stop)
+    } else if let Some(signature) = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE") {
+        hyprland(&signature.to_string_lossy(), stop)
+    } else {
+        None
+    }
+}
+
+fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
+    let windows = ask::<Vec<NiriWindow>>(socket, "\"Windows\"\n", "/Ok/Windows", stop)?;
+    let workspaces = ask::<Vec<NiriWorkspace>>(socket, "\"Workspaces\"\n", "/Ok/Workspaces", stop)?;
+    let outputs = ask::<std::collections::HashMap<String, NiriOutput>>(
+        socket,
+        "\"Outputs\"\n",
+        "/Ok/Outputs",
+        stop,
+    )?;
+    let active: Vec<_> = workspaces.iter().filter(|w| w.is_active).collect();
+    let mut rects = Vec::new();
+    for window in windows {
+        let Some(pos) = window.layout.tile_pos_in_workspace_view else {
+            continue;
+        };
+        let Some(workspace) = active.iter().find(|w| Some(w.id) == window.workspace_id) else {
+            continue;
+        };
+        let Some(output) = workspace.output.as_ref().and_then(|name| outputs.get(name)) else {
+            continue;
+        };
+        let Some(logical) = &output.logical else {
+            continue;
+        };
+        let x = logical.x as f64 + pos.0 + window.layout.window_offset_in_tile.0;
+        let y = logical.y as f64 + pos.1 + window.layout.window_offset_in_tile.1;
+        if let Some(rect) = Rect::from_xywh(
+            x as f32,
+            y as f32,
+            window.layout.window_size.0 as f32,
+            window.layout.window_size.1 as f32,
+        ) {
+            rects.push(rect);
+        }
+    }
+    Some(Found::Windows(rects))
+}
+
+fn ask<T: DeserializeOwned>(
+    socket: &str,
+    message: &str,
+    answer: &str,
+    stop: &AtomicBool,
+) -> Option<T> {
+    if stopped(stop) {
+        return None;
+    }
+    let result = (|| {
+        let mut stream = UnixStream::connect(socket)?;
+        set_timeouts(&stream)?;
+        stream.write_all(message.as_bytes())?;
+        stream.shutdown(std::net::Shutdown::Write)?;
+        let mut response = String::new();
+        stream.read_to_string(&mut response)?;
+        let mut value: serde_json::Value =
+            serde_json::from_str(&response).map_err(std::io::Error::other)?;
+        let answer = value
+            .pointer_mut(answer)
+            .map(serde_json::Value::take)
+            .unwrap_or_default();
+        serde_json::from_value(answer).map_err(std::io::Error::other)
+    })();
+    match result {
+        Ok(value) => Some(value),
+        Err(error) => {
+            log::debug!("{message:?} request to {socket} failed: {error}");
+            None
+        }
+    }
+}
+
+fn hyprland(signature: &str, stop: &AtomicBool) -> Option<Found> {
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok()?;
+    let base = format!("{runtime}/hypr/{signature}/.socket.sock");
+    let clients = ask::<Vec<HyprClient>>(&base, "j/clients", "", stop)?;
+    let monitors = ask::<Vec<HyprMonitor>>(&base, "j/monitors", "", stop)?;
+    let mut workspaces = Vec::new();
+    for monitor in monitors {
+        if monitor.active_workspace.id != 0 {
+            workspaces.push(monitor.active_workspace.id);
+        }
+        if monitor.special_workspace.id != 0 {
+            workspaces.push(monitor.special_workspace.id);
+        }
+    }
+    let rects = clients
+        .into_iter()
+        .filter(|c| c.mapped && !c.hidden && workspaces.contains(&c.workspace.id))
+        .filter_map(|c| {
+            Rect::from_xywh(
+                c.at.0 as f32,
+                c.at.1 as f32,
+                c.size.0 as f32,
+                c.size.1 as f32,
+            )
+        })
+        .collect();
+    Some(Found::Windows(rects))
+}
+
+fn set_timeouts(stream: &UnixStream) -> std::io::Result<()> {
+    let timeout = Some(Duration::from_millis(500));
+    stream.set_read_timeout(timeout)?;
+    stream.set_write_timeout(timeout)
+}
+
+fn stopped(stop: &AtomicBool) -> bool {
+    stop.load(Ordering::Relaxed)
+}

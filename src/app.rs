@@ -375,6 +375,11 @@ async fn run_overlay(
     editor_state: &mut EditorState,
     overlay: &mut Box<dyn ScreenOverlay>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if remembers(editor_state.mode) && editor_state.sheet.is_none() {
+        editor_state.analysis = Some(crate::analysis::Hub::start(crate::analysis::Snapshot {
+            placements: editor_state.placements.clone(),
+        }));
+    }
     let mut dirty_mask: u32 = 0;
     let mut pacing = Pacing::new(editor_state.captures.len());
     let mut annotations_were_hidden = false;
@@ -485,7 +490,7 @@ fn poll_timeout(editor_state: &EditorState) -> Option<Duration> {
     let stepper_holding = editor_state.settings_panel.arrow_held.is_some();
     let ocr_working = editor_state.ocr.runtime.needs_poll();
 
-    if is_animating || stepper_holding || ocr_working {
+    if is_animating || stepper_holding || ocr_working || editor_state.analysis.is_some() {
         Some(anim::frame())
     } else if editor_state.ocr.models.is_downloading() {
         Some(DOWNLOAD_POLL)
@@ -495,6 +500,15 @@ fn poll_timeout(editor_state: &EditorState) -> Option<Duration> {
 }
 
 fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
+    if let Some(analysis) = &mut editor_state.analysis {
+        if let Some(crate::analysis::Found::Windows(windows)) = analysis.poll() {
+            editor_state.windows = windows;
+            log::debug!("analysis found {} windows", editor_state.windows.len());
+        }
+        if !analysis.busy() {
+            editor_state.analysis = None;
+        }
+    }
     if let Some(fonts) = editor_state.text.system_fonts.take_if(|f| f.is_finished())
         && let Ok(db) = fonts.join()
     {

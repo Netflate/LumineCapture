@@ -1740,6 +1740,7 @@ dependencies = [
  "resvg",
  "rustix",
  "serde",
+ "serde_json",
  "shot-image",
  "shot-stitch",
  "smithay-client-toolkit",
