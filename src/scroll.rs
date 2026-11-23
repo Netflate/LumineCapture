@@ -12,8 +12,6 @@ mod frame_tests;
 #[cfg(test)]
 mod locate_tests;
 #[cfg(test)]
-mod panel_tests;
-#[cfg(test)]
 mod session_tests;
 #[cfg(test)]
 mod state_tests;

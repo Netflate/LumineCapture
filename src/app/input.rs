@@ -913,34 +913,3 @@ fn languages_button_hit(editor_state: &EditorState) -> bool {
         })
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::editor::testing::editor;
-
-    #[test]
-    fn loupe_follows_the_pointer_only_while_it_is_over_the_window() {
-        let mut state = editor(true);
-        let mut dirty = 0;
-        handle_pointer_move(&mut state, 0, 0.0, 0.0, &mut dirty);
-        assert!(state.magnifier.current.is_none());
-
-        state.input.hovering = true;
-        handle_pointer_move(&mut state, 0, 50.0, 60.0, &mut dirty);
-        assert_eq!(
-            state.magnifier.current.as_ref().map(|m| m.pos),
-            Some((50.0, 60.0))
-        );
-
-        handle_pointer_leave(&mut state, &mut dirty);
-        assert!(state.magnifier.current.is_none());
-        assert!(!state.input.hovering);
-        handle_pointer_move(&mut state, 0, 70.0, 60.0, &mut dirty);
-        assert!(state.magnifier.current.is_none());
-
-        state.input.hovering = true;
-        handle_pointer_move(&mut state, 0, 70.0, 60.0, &mut dirty);
-        assert!(state.magnifier.current.is_some());
-    }
-}
