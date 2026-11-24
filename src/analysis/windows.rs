@@ -101,6 +101,8 @@ pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
         query_windows("KWin", super::kwin::query(stop))
     } else if crate::backend::desktop_is("GNOME") {
         query_windows("GNOME", gnome_query(stop))
+    } else if crate::backend::desktop_is("COSMIC") {
+        super::cosmic::query(stop)
     } else if let Some(socket) = std::env::var_os("NIRI_SOCKET") {
         niri_windows(&socket.to_string_lossy(), stop)
     } else if let Some(signature) = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE") {

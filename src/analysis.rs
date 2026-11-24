@@ -11,6 +11,7 @@ use tiny_skia::Rect;
 
 use crate::types::Placement;
 
+mod cosmic;
 mod kwin;
 mod windows;
 
@@ -20,6 +21,9 @@ pub struct Snapshot {
 
 /// What analysis found to work with later on
 pub enum Found {
+    /// `known` is how many from the top windows we're actually sure about:
+    /// everyone except COSMIC gives us the window stacking order, so there it's all of them.
+    /// COSMIC doesn't, so past `known` a window is picked only if it's alone under the pointer.
     Windows { rects: Vec<Rect>, known: usize },
 }
 
