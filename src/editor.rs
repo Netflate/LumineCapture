@@ -103,6 +103,7 @@ pub struct OcrState {
 pub struct EditorState {
     pub analysis: Option<crate::analysis::Hub>,
     pub windows: Vec<Rect>,
+    pub windows_known: usize,
     pub captures: Vec<Capture>,
     pub canvas: Vec<Pixmap>,
     pub dimmed: Vec<Pixmap>,
@@ -193,6 +194,7 @@ impl EditorState {
         Self {
             analysis: None,
             windows: Vec::new(),
+            windows_known: 0,
             captures: layers.captures,
             canvas: layers.canvas,
             dimmed: layers.dimmed,

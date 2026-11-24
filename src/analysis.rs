@@ -20,7 +20,16 @@ pub struct Snapshot {
 
 /// What analysis found to work with later on
 pub enum Found {
-    Windows(Vec<Rect>),
+    Windows { rects: Vec<Rect>, known: usize },
+}
+
+impl Found {
+    pub fn windows(rects: Vec<Rect>) -> Self {
+        Self::Windows {
+            known: rects.len(),
+            rects,
+        }
+    }
 }
 
 type Analyzer = fn(&Snapshot, &AtomicBool) -> Option<Found>;

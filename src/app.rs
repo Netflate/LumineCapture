@@ -503,8 +503,9 @@ fn poll_timeout(editor_state: &EditorState) -> Option<Duration> {
 fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
     let mut windows_changed = false;
     if let Some(analysis) = &mut editor_state.analysis {
-        if let Some(crate::analysis::Found::Windows(windows)) = analysis.poll() {
-            editor_state.windows = windows;
+        if let Some(crate::analysis::Found::Windows { rects, known }) = analysis.poll() {
+            editor_state.windows = rects;
+            editor_state.windows_known = known;
             windows_changed = true;
             log::debug!("analysis found {} windows", editor_state.windows.len());
         }

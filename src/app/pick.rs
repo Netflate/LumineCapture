@@ -28,11 +28,11 @@ fn stack(state: &EditorState) -> Vec<Rect> {
     let Some(bounds) = state.workspace() else {
         return Vec::new();
     };
-    let visible_window = state
-        .windows
-        .iter()
-        .copied()
-        .find(|rect| crate::ui::window_controls::contains(*rect, state.input.pointer.global));
+    let visible_window = window_at(
+        &state.windows,
+        state.windows_known,
+        state.input.pointer.global,
+    );
     let mut stack: Vec<_> = std::iter::once(super::shown_hint(state))
         .flatten()
         .chain(visible_window)
@@ -42,6 +42,15 @@ fn stack(state: &EditorState) -> Vec<Rect> {
     stack.sort_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())));
     stack.dedup();
     stack
+}
+
+fn window_at(windows: &[Rect], known: usize, point: (f64, f64)) -> Option<Rect> {
+    let mut under = windows
+        .iter()
+        .enumerate()
+        .filter(|(_, rect)| crate::ui::window_controls::contains(**rect, point));
+    let (index, rect) = under.next()?;
+    (index < known || under.next().is_none()).then_some(*rect)
 }
 
 pub(crate) fn damage(state: &mut EditorState, old: Option<Rect>, new: Option<Rect>) {

@@ -121,7 +121,7 @@ fn query_windows(
         .build()
         .ok()?;
     match runtime.block_on(future) {
-        Ok(Some(rects)) => Some(Found::Windows(rects)),
+        Ok(Some(rects)) => Some(Found::windows(rects)),
         Ok(None) => None,
         Err(error) => {
             log::debug!("{label} window query failed: {error}");
@@ -184,7 +184,7 @@ fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
             rects.push(rect);
         }
     }
-    Some(Found::Windows(rects))
+    Some(Found::windows(rects))
 }
 
 fn ask<T: DeserializeOwned>(
@@ -257,7 +257,7 @@ fn hyprland(signature: &str, stop: &AtomicBool) -> Option<Found> {
             )
         })
         .collect();
-    Some(Found::Windows(rects))
+    Some(Found::windows(rects))
 }
 
 fn sway(socket: &str, stop: &AtomicBool) -> Option<Found> {
@@ -307,7 +307,7 @@ fn sway(socket: &str, stop: &AtomicBool) -> Option<Found> {
     }
     let mut rects = Vec::new();
     walk(&tree, &mut rects);
-    Some(Found::Windows(rects))
+    Some(Found::windows(rects))
 }
 
 fn set_timeouts(stream: &UnixStream) -> std::io::Result<()> {
