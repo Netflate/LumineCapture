@@ -73,6 +73,7 @@ pub fn handle_pointer_move(
     if !super::scroll::blocks_tool(editor_state) {
         dispatch_move(editor_state.selected_tool, editor_state, global, dirty_mask);
     }
+    super::pick::update(editor_state, dirty_mask);
     update_toolbar(editor_state, dirty_mask);
     if editor_state.settings_panel.visible {
         update_settings_panel(editor_state, dirty_mask);
@@ -89,9 +90,14 @@ pub fn handle_pointer_move(
 
 pub fn handle_pointer_leave(editor_state: &mut EditorState, dirty_mask: &mut u32) {
     editor_state.input.hovering = false;
+    super::pick::update(editor_state, dirty_mask);
     super::window::close_hover(editor_state, false, dirty_mask);
     update_magnifier(editor_state, dirty_mask);
     apply_damage_rects(editor_state, dirty_mask);
+}
+
+pub(super) fn ui_none(state: &EditorState) -> bool {
+    matches!(hit_test_ui(state, state.input.pointer.local), UiHit::None)
 }
 
 pub fn handle_modifiers(
@@ -541,6 +547,9 @@ pub fn handle_pointer_button(
         pressed,
         dirty_mask,
     );
+    if matches!(button, MouseButton::Left) && !pressed {
+        super::pick::update(editor_state, dirty_mask);
+    }
 
     if (matches!(button, MouseButton::Left) && !pressed) || matches!(button, MouseButton::Right) {
         update_toolbar(editor_state, dirty_mask);
@@ -843,6 +852,10 @@ pub fn handle_scroll(
     }
 
     let delta_y = delta_y * crate::config::get().input.scroll_sensitivity;
+
+    if super::pick::wheel(editor_state, delta_y, wheel, dirty_mask) {
+        return;
+    }
 
     if editor_state.color_popover.open
         && let Some(field) = hit_test_color_scroll_field(editor_state, local)

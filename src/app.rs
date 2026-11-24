@@ -6,6 +6,7 @@ mod input;
 mod instant;
 mod ocr;
 mod panels;
+pub(crate) mod pick;
 mod scroll;
 pub mod window;
 
@@ -500,14 +501,19 @@ fn poll_timeout(editor_state: &EditorState) -> Option<Duration> {
 }
 
 fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
+    let mut windows_changed = false;
     if let Some(analysis) = &mut editor_state.analysis {
         if let Some(crate::analysis::Found::Windows(windows)) = analysis.poll() {
             editor_state.windows = windows;
+            windows_changed = true;
             log::debug!("analysis found {} windows", editor_state.windows.len());
         }
         if !analysis.busy() {
             editor_state.analysis = None;
         }
+    }
+    if windows_changed {
+        pick::update(editor_state, dirty_mask);
     }
     if let Some(fonts) = editor_state.text.system_fonts.take_if(|f| f.is_finished())
         && let Ok(db) = fonts.join()
@@ -858,8 +864,12 @@ fn render_monitor(
     // to compare the new one against it
     //
     // (a monitor may skip frames, so the shared prev_zone can be outdated for it)
-    let zone = editor_state.selection.zone;
-    let hint = shown_hint(editor_state);
+    let zone = pick::render_zone(editor_state);
+    let hint = if editor_state.selection.hover().is_some() {
+        None
+    } else {
+        shown_hint(editor_state)
+    };
     let local_hint = hint.as_ref().and_then(|sel| {
         crate::tools::selection::global_selection_to_local(sel, &editor_state.placements[i])
     });
@@ -1022,19 +1032,10 @@ fn sync_hint(editor_state: &mut EditorState, dirty_mask: &mut u32) {
     if shown == editor_state.selection.prev_hint_shown {
         return;
     }
-    let pad = (crate::config::get().selection.border_width * 2.0 + 4.0).max(8.0);
-    for rect in [editor_state.selection.prev_hint_shown, shown]
-        .into_iter()
-        .flatten()
-    {
-        if let Some(rect) = crate::editor::dirty::expand_rect(&rect, pad) {
-            editor_state
-                .damage_rects
-                .push(crate::editor::DamageZone::Global(rect));
-        }
-    }
+    pick::damage(editor_state, editor_state.selection.prev_hint_shown, shown);
     editor_state.selection.prev_hint_shown = shown;
     apply_damage_rects(editor_state, dirty_mask);
+    pick::update(editor_state, dirty_mask);
 }
 
 // ************************* //

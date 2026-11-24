@@ -39,7 +39,10 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
     match action {
         Action::Accept => {
             if editor_state.selection.zone.is_none()
-                && let Some(hint) = crate::app::shown_hint(editor_state)
+                && let Some(hint) = editor_state
+                    .selection
+                    .hover()
+                    .or_else(|| crate::app::shown_hint(editor_state))
             {
                 editor_state.selection.zone = Some(hint);
                 editor_state.record_crop(None);

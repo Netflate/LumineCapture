@@ -1,7 +1,11 @@
+use crate::interaction::ScrollAccumulator;
 use tiny_skia::Rect;
 
 pub struct SelectionState {
     pub zone: Option<Rect>,
+    pub hover_level: usize,
+    pub hover_stack: Vec<Rect>,
+    pub hover_scroll: ScrollAccumulator<()>,
     pub hint: Option<Rect>,
     pub prev_hint_shown: Option<Rect>,
     pub prev_zone: Option<Rect>,
@@ -31,6 +35,9 @@ impl Default for SelectionState {
     fn default() -> Self {
         Self {
             zone: None,
+            hover_level: 0,
+            hover_stack: Vec::new(),
+            hover_scroll: ScrollAccumulator::new(),
             hint: None,
             prev_hint_shown: None,
             prev_zone: None,
@@ -43,6 +50,10 @@ impl Default for SelectionState {
 }
 
 impl SelectionState {
+    pub fn hover(&self) -> Option<Rect> {
+        self.hover_stack.get(self.hover_level).copied()
+    }
+
     pub fn set_drag(
         &mut self,
         handle: SelectionHandle,
