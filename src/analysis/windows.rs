@@ -69,6 +69,33 @@ struct HyprMonitor {
     special_workspace: HyprWorkspace,
 }
 
+#[derive(Deserialize)]
+struct SwayNode {
+    #[serde(default)]
+    id: i64,
+    name: Option<String>,
+    #[serde(default)]
+    layout: String,
+    #[serde(default)]
+    focus: Vec<i64>,
+    #[serde(default)]
+    fullscreen_mode: i32,
+    rect: SwayRect,
+    #[serde(default)]
+    nodes: Vec<SwayNode>,
+    #[serde(default)]
+    floating_nodes: Vec<SwayNode>,
+    pid: Option<i32>,
+}
+
+#[derive(Deserialize)]
+struct SwayRect {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
 pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
     if crate::backend::desktop_is("KDE") {
         query_windows("KWin", super::kwin::query(stop))
@@ -78,6 +105,8 @@ pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
         niri_windows(&socket.to_string_lossy(), stop)
     } else if let Some(signature) = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE") {
         hyprland(&signature.to_string_lossy(), stop)
+    } else if let Some(socket) = std::env::var_os("SWAYSOCK") {
+        sway(&socket.to_string_lossy(), stop)
     } else {
         None
     }
@@ -119,12 +148,13 @@ async fn gnome_query(stop: &AtomicBool) -> zbus::Result<Option<Vec<Rect>>> {
 }
 
 fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
-    let mut windows = ask::<Vec<NiriWindow>>(socket, "\"Windows\"\n", "/Ok/Windows", stop)?;
+    let mut windows = ask::<Vec<NiriWindow>>(socket, b"\"Windows\"\n", "/Ok/Windows", stop)?;
     windows.sort_by_key(|w| (!w.is_floating, !w.is_focused));
-    let workspaces = ask::<Vec<NiriWorkspace>>(socket, "\"Workspaces\"\n", "/Ok/Workspaces", stop)?;
+    let workspaces =
+        ask::<Vec<NiriWorkspace>>(socket, b"\"Workspaces\"\n", "/Ok/Workspaces", stop)?;
     let outputs = ask::<std::collections::HashMap<String, NiriOutput>>(
         socket,
-        "\"Outputs\"\n",
+        b"\"Outputs\"\n",
         "/Ok/Outputs",
         stop,
     )?;
@@ -159,7 +189,7 @@ fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
 
 fn ask<T: DeserializeOwned>(
     socket: &str,
-    message: &str,
+    message: &[u8],
     answer: &str,
     stop: &AtomicBool,
 ) -> Option<T> {
@@ -169,12 +199,22 @@ fn ask<T: DeserializeOwned>(
     let result = (|| {
         let mut stream = UnixStream::connect(socket)?;
         set_timeouts(&stream)?;
-        stream.write_all(message.as_bytes())?;
-        stream.shutdown(std::net::Shutdown::Write)?;
-        let mut response = String::new();
-        stream.read_to_string(&mut response)?;
+        stream.write_all(message)?;
+        let response = if message.starts_with(b"i3-ipc") {
+            let mut header = [0; 14];
+            stream.read_exact(&mut header)?;
+            let length = u32::from_ne_bytes([header[6], header[7], header[8], header[9]]) as usize;
+            let mut response = vec![0; length];
+            stream.read_exact(&mut response)?;
+            response
+        } else {
+            stream.shutdown(std::net::Shutdown::Write)?;
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response)?;
+            response
+        };
         let mut value: serde_json::Value =
-            serde_json::from_str(&response).map_err(std::io::Error::other)?;
+            serde_json::from_slice(&response).map_err(std::io::Error::other)?;
         let answer = value
             .pointer_mut(answer)
             .map(serde_json::Value::take)
@@ -184,7 +224,7 @@ fn ask<T: DeserializeOwned>(
     match result {
         Ok(value) => Some(value),
         Err(error) => {
-            log::debug!("{message:?} request to {socket} failed: {error}");
+            log::debug!("window request to {socket} failed: {error}");
             None
         }
     }
@@ -193,9 +233,9 @@ fn ask<T: DeserializeOwned>(
 fn hyprland(signature: &str, stop: &AtomicBool) -> Option<Found> {
     let runtime = std::env::var("XDG_RUNTIME_DIR").ok()?;
     let base = format!("{runtime}/hypr/{signature}/.socket.sock");
-    let mut clients = ask::<Vec<HyprClient>>(&base, "j/clients", "", stop)?;
+    let mut clients = ask::<Vec<HyprClient>>(&base, b"j/clients", "", stop)?;
     clients.sort_by_key(|c| (c.fullscreen & 2 == 0, !c.floating, c.focus_history_id));
-    let monitors = ask::<Vec<HyprMonitor>>(&base, "j/monitors", "", stop)?;
+    let monitors = ask::<Vec<HyprMonitor>>(&base, b"j/monitors", "", stop)?;
     let mut workspaces = Vec::new();
     for monitor in monitors {
         if monitor.active_workspace.id != 0 {
@@ -217,6 +257,56 @@ fn hyprland(signature: &str, stop: &AtomicBool) -> Option<Found> {
             )
         })
         .collect();
+    Some(Found::Windows(rects))
+}
+
+fn sway(socket: &str, stop: &AtomicBool) -> Option<Found> {
+    let request = [
+        b"i3-ipc".as_slice(),
+        &0u32.to_ne_bytes(),
+        &4u32.to_ne_bytes(),
+    ]
+    .concat();
+    let tree = ask::<SwayNode>(socket, &request, "", stop)?;
+    fn walk(node: &SwayNode, rects: &mut Vec<Rect>) {
+        let ours = |node: &SwayNode| node.pid == Some(std::process::id() as i32);
+        if node.layout == "output" && node.name.as_deref() == Some("__i3") {
+            return;
+        }
+        for child in node.floating_nodes.iter().rev() {
+            walk(child, rects);
+        }
+        if matches!(node.layout.as_str(), "output" | "tabbed" | "stacked") {
+            if let Some(child) = node
+                .focus
+                .iter()
+                .find_map(|id| (node.nodes.iter()).find(|child| child.id == *id && !ours(child)))
+            {
+                walk(child, rects);
+            }
+        } else {
+            for child in &node.nodes {
+                walk(child, rects);
+            }
+        }
+        if node.pid.is_some()
+            && !ours(node)
+            && let Some(rect) = Rect::from_xywh(
+                node.rect.x as f32,
+                node.rect.y as f32,
+                node.rect.width as f32,
+                node.rect.height as f32,
+            )
+        {
+            if node.fullscreen_mode > 0 {
+                rects.insert(0, rect);
+            } else {
+                rects.push(rect);
+            }
+        }
+    }
+    let mut rects = Vec::new();
+    walk(&tree, &mut rects);
     Some(Found::Windows(rects))
 }
 
