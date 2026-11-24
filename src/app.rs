@@ -491,9 +491,9 @@ fn poll_timeout(editor_state: &EditorState) -> Option<Duration> {
     let stepper_holding = editor_state.settings_panel.arrow_held.is_some();
     let ocr_working = editor_state.ocr.runtime.needs_poll();
 
-    if is_animating || stepper_holding || ocr_working || editor_state.analysis.is_some() {
+    if is_animating || stepper_holding || ocr_working {
         Some(anim::frame())
-    } else if editor_state.ocr.models.is_downloading() {
+    } else if editor_state.ocr.models.is_downloading() || editor_state.analysis.is_some() {
         Some(DOWNLOAD_POLL)
     } else {
         None

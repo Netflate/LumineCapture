@@ -11,6 +11,7 @@ use tiny_skia::Rect;
 
 use crate::types::Placement;
 
+mod kwin;
 mod windows;
 
 pub struct Snapshot {

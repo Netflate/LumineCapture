@@ -70,7 +70,9 @@ struct HyprMonitor {
 }
 
 pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
-    if let Some(socket) = std::env::var_os("NIRI_SOCKET") {
+    if crate::backend::desktop_is("KDE") {
+        super::kwin::windows(stop)
+    } else if let Some(socket) = std::env::var_os("NIRI_SOCKET") {
         niri_windows(&socket.to_string_lossy(), stop)
     } else if let Some(signature) = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE") {
         hyprland(&signature.to_string_lossy(), stop)
