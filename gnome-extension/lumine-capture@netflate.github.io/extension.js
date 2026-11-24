@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -14,6 +15,9 @@ const XML = `<node>
             <arg name="id" type="t" direction="out" />
             <arg name="frame" type="(iiii)" direction="out" />
             <arg name="buffer" type="(iiii)" direction="out" />
+        </method>
+        <method name="GetWindows">
+            <arg name="frames" type="a(iiii)" direction="out" />
         </method>
         <method name="KeepAbove" />
         <method name="Passthrough" />
@@ -65,6 +69,20 @@ export default class LumineCaptureExtension extends Extension {
         invocation.return_value(new GLib.Variant('(t(iiii)(iiii))', [
             window.get_id(), rectTuple(window.get_frame_rect()), rectTuple(window.get_buffer_rect()),
         ]));
+    }
+
+    async GetWindowsAsync(_params, invocation) {
+        try {
+            const pid = await this._callerPid(invocation);
+            const windows = global.workspace_manager.get_active_workspace().list_windows()
+                .filter(w => w.showing_on_its_workspace() &&
+                    w.get_window_type() !== Meta.WindowType.DESKTOP && w.get_pid() !== pid);
+            const frames = global.display.sort_windows_by_stacking(windows).reverse()
+                .map(w => rectTuple(w.get_frame_rect()));
+            invocation.return_value(new GLib.Variant('(a(iiii))', [frames]));
+        } catch (error) {
+            this._error(invocation, 'Failed', error.message);
+        }
     }
 
     async KeepAboveAsync(_params, invocation) {

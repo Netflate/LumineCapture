@@ -17,6 +17,7 @@ pub struct FocusWindow {
 )]
 trait Shell {
     fn get_focus_window(&self) -> zbus::Result<(u64, Rect, Rect)>;
+    fn get_windows(&self) -> zbus::Result<Vec<Rect>>;
     fn keep_above(&self) -> zbus::Result<()>;
     fn passthrough(&self) -> zbus::Result<()>;
     fn claim_recording(&self) -> zbus::Result<()>;
@@ -32,6 +33,10 @@ async fn proxy(conn: &Connection) -> zbus::Result<ShellProxy<'_>> {
 pub async fn focus_window(conn: &Connection) -> zbus::Result<FocusWindow> {
     let (id, frame, buffer) = proxy(conn).await?.get_focus_window().await?;
     Ok(FocusWindow { id, frame, buffer })
+}
+
+pub async fn windows(conn: &Connection) -> zbus::Result<Vec<Rect>> {
+    proxy(conn).await?.get_windows().await
 }
 
 pub async fn claim_recording(conn: &Connection) {

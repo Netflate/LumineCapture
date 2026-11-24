@@ -25,22 +25,7 @@ impl Reporter {
     }
 }
 
-pub fn windows(stop: &AtomicBool) -> Option<super::Found> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
-    match runtime.block_on(query(stop)) {
-        Ok(Some(rects)) => Some(super::Found::Windows(rects)),
-        Ok(None) => None,
-        Err(error) => {
-            log::debug!("KWin window query failed: {error}");
-            None
-        }
-    }
-}
-
-async fn query(stop: &AtomicBool) -> zbus::Result<Option<Vec<Rect>>> {
+pub(super) async fn query(stop: &AtomicBool) -> zbus::Result<Option<Vec<Rect>>> {
     let (tx, mut rx) = oneshot::channel();
     let conn = zbus::connection::Builder::session()?
         .method_timeout(Duration::from_secs(1))

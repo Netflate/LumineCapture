@@ -71,7 +71,9 @@ struct HyprMonitor {
 
 pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
     if crate::backend::desktop_is("KDE") {
-        super::kwin::windows(stop)
+        query_windows("KWin", super::kwin::query(stop))
+    } else if crate::backend::desktop_is("GNOME") {
+        query_windows("GNOME", gnome_query(stop))
     } else if let Some(socket) = std::env::var_os("NIRI_SOCKET") {
         niri_windows(&socket.to_string_lossy(), stop)
     } else if let Some(signature) = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE") {
@@ -79,6 +81,41 @@ pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
     } else {
         None
     }
+}
+
+fn query_windows(
+    label: &str,
+    future: impl Future<Output = zbus::Result<Option<Vec<Rect>>>>,
+) -> Option<Found> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .ok()?;
+    match runtime.block_on(future) {
+        Ok(Some(rects)) => Some(Found::Windows(rects)),
+        Ok(None) => None,
+        Err(error) => {
+            log::debug!("{label} window query failed: {error}");
+            None
+        }
+    }
+}
+
+async fn gnome_query(stop: &AtomicBool) -> zbus::Result<Option<Vec<Rect>>> {
+    if stopped(stop) {
+        return Ok(None);
+    }
+    let conn = zbus::connection::Builder::session()?
+        .method_timeout(Duration::from_secs(1))
+        .build()
+        .await?;
+    Ok(Some(
+        crate::backend::gnome::windows(&conn)
+            .await?
+            .into_iter()
+            .filter_map(|(x, y, w, h)| Rect::from_xywh(x as f32, y as f32, w as f32, h as f32))
+            .collect(),
+    ))
 }
 
 fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
