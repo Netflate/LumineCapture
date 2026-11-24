@@ -28,14 +28,17 @@ fn stack(state: &EditorState) -> Vec<Rect> {
     let Some(bounds) = state.workspace() else {
         return Vec::new();
     };
+    let visible_window = state
+        .windows
+        .iter()
+        .copied()
+        .find(|rect| crate::ui::window_controls::contains(*rect, state.input.pointer.global));
     let mut stack: Vec<_> = std::iter::once(super::shown_hint(state))
         .flatten()
-        .chain(state.windows.iter().copied())
+        .chain(visible_window)
         .filter_map(|rect| rect.intersect(&bounds))
         .filter(|rect| crate::ui::window_controls::contains(*rect, state.input.pointer.global))
         .collect();
-    // compositors don't tell which window is above another, so the smallest one
-    // under the pointer goes first: it's usually the one aimed at
     stack.sort_by(|a, b| (a.width() * a.height()).total_cmp(&(b.width() * b.height())));
     stack.dedup();
     stack
@@ -86,11 +89,7 @@ pub(crate) fn wheel(
     wheel: Option<(f32, f32)>,
     dirty_mask: &mut u32,
 ) -> bool {
-    // if nothing to choose, the whell changes the tool width as usual
-    if state.selection.hover().is_none()
-        || state.selection.hover_stack.len() <= 1
-        || !super::input::ui_none(state)
-    {
+    if state.selection.hover().is_none() {
         return false;
     }
     let delta = wheel

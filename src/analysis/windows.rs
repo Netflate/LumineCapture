@@ -12,6 +12,8 @@ use super::{Found, Snapshot};
 #[derive(Deserialize)]
 struct NiriWindow {
     workspace_id: Option<u64>,
+    is_floating: bool,
+    is_focused: bool,
     layout: NiriLayout,
 }
 
@@ -46,6 +48,10 @@ struct HyprClient {
     size: (i32, i32),
     mapped: bool,
     hidden: bool,
+    fullscreen: u8,
+    floating: bool,
+    #[serde(rename = "focusHistoryID")]
+    focus_history_id: i64,
     workspace: HyprWorkspace,
 }
 
@@ -74,7 +80,8 @@ pub fn find(_snapshot: &Snapshot, stop: &AtomicBool) -> Option<Found> {
 }
 
 fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
-    let windows = ask::<Vec<NiriWindow>>(socket, "\"Windows\"\n", "/Ok/Windows", stop)?;
+    let mut windows = ask::<Vec<NiriWindow>>(socket, "\"Windows\"\n", "/Ok/Windows", stop)?;
+    windows.sort_by_key(|w| (!w.is_floating, !w.is_focused));
     let workspaces = ask::<Vec<NiriWorkspace>>(socket, "\"Workspaces\"\n", "/Ok/Workspaces", stop)?;
     let outputs = ask::<std::collections::HashMap<String, NiriOutput>>(
         socket,
@@ -147,7 +154,8 @@ fn ask<T: DeserializeOwned>(
 fn hyprland(signature: &str, stop: &AtomicBool) -> Option<Found> {
     let runtime = std::env::var("XDG_RUNTIME_DIR").ok()?;
     let base = format!("{runtime}/hypr/{signature}/.socket.sock");
-    let clients = ask::<Vec<HyprClient>>(&base, "j/clients", "", stop)?;
+    let mut clients = ask::<Vec<HyprClient>>(&base, "j/clients", "", stop)?;
+    clients.sort_by_key(|c| (c.fullscreen & 2 == 0, !c.floating, c.focus_history_id));
     let monitors = ask::<Vec<HyprMonitor>>(&base, "j/monitors", "", stop)?;
     let mut workspaces = Vec::new();
     for monitor in monitors {
