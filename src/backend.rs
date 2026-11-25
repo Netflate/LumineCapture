@@ -34,11 +34,25 @@ pub trait CaptureMethod: Send + Sync {
     fn hold_session(&self) {}
 
     async fn release(&self) {}
+}
 
-    // im not super sure how it works on cosmic
-    // maybe i'll implement it later
-    async fn capture_active_window(&self) -> Result<Capture, Box<dyn std::error::Error>> {
-        Err("capturing the active window is only supported on KDE Plasma".into())
+pub(crate) async fn capture_active_window(
+    conn: &Connection,
+) -> Result<Capture, Box<dyn std::error::Error>> {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let on = |name| desktop.split(':').any(|d| d == name);
+    if on("KDE") {
+        wayland::capture::kde::capture_active_window().await
+    } else if on("GNOME") {
+        wayland::capture::mutter::capture_window()
+            .await
+            .map_err(|e| e.to_string().into())
+    } else if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
+        wayland::capture::hyprland::capture_active_window(conn).await
+    } else if on("COSMIC") {
+        wayland::capture::image_copy::capture_active_window(conn).await
+    } else {
+        Err("capturing the active window isn't supported on this compositor yet".into())
     }
 }
 
@@ -54,7 +68,7 @@ fn env_method() -> Option<&'static str> {
         "portal" => Some("portal"),
         // portal is the one asking for permission and monitor choice
         // kinda annoying, and kde protocol / image-copy seems to be faster than through portal
-        _ if desktop == "KDE" => Some("kde"),
+        _ if desktop.split(':').any(|d| d == "KDE") => Some("kde"),
         _ if desktop.split(':').any(|d| d == "GNOME") => Some("mutter"),
         _ => None,
     }

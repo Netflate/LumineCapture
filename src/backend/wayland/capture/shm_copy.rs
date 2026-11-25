@@ -179,7 +179,7 @@ fn capture_all<P: Protocol>(
 pub(super) async fn capture_one<P: Protocol>(
     conn: &Connection,
     source: P::Source,
-) -> Result<(Vec<u8>, (u32, u32)), Box<dyn std::error::Error>> {
+) -> Result<tiny_skia::Pixmap, Box<dyn std::error::Error>> {
     let conn = conn.clone();
     let targets = [Target {
         source,
@@ -191,7 +191,10 @@ pub(super) async fn capture_one<P: Protocol>(
     let mut frames =
         tokio::task::spawn_blocking(move || capture_all::<P>(&conn, &targets)).await??;
     let frame = frames.pop().ok_or("window capture returned no frame")?;
-    Ok((frame.pixels, (frame.pw_width, frame.pw_height)))
+    let size = tiny_skia::IntSize::from_wh(frame.pw_width, frame.pw_height)
+        .ok_or("window image has an empty size")?;
+    tiny_skia::Pixmap::from_vec(frame.pixels, size)
+        .ok_or_else(|| "window image has fewer pixels than its size".into())
 }
 
 fn read_rows(canvas: &[u8], w: u32, h: u32, stride: u32, y_invert: bool) -> Vec<u8> {

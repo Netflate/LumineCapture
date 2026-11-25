@@ -249,6 +249,23 @@ async fn capture_one(
     })
 }
 
+pub(crate) async fn capture_active_window() -> Result<Capture, Box<dyn Error>> {
+    let inner = async {
+        let conn = Connection::session().await?;
+        let proxy = ScreenShot2Proxy::new(&conn).await?;
+        capture_one(&proxy, Target::ActiveWindow, None).await
+    };
+    let shot = inner.await.map_err(|e: BoxErr| -> Box<dyn Error> { e })?;
+    let size = tiny_skia::IntSize::from_wh(shot.width, shot.height)
+        .ok_or_else(|| format!("KWin sent an empty window: {}x{}", shot.width, shot.height))?;
+    let pixmap = tiny_skia::Pixmap::from_vec(shot.pixels, size)
+        .ok_or("KWin sent fewer pixels than the window size")?;
+    Ok(Capture {
+        pixmap,
+        scale: shot.scale.unwrap_or(1.0) as f32,
+    })
+}
+
 #[async_trait]
 impl CaptureMethod for KdeMethod {
     // Because KWin leaves our own windows out of CaptureScreen, 6.8
@@ -301,22 +318,6 @@ impl CaptureMethod for KdeMethod {
             .collect();
 
         Ok(CaptureResult { frames })
-    }
-
-    async fn capture_active_window(&self) -> Result<Capture, Box<dyn Error>> {
-        let inner = async {
-            let proxy = ScreenShot2Proxy::new(self.session_bus().await?).await?;
-            capture_one(&proxy, Target::ActiveWindow, None).await
-        };
-        let shot = inner.await.map_err(|e: BoxErr| -> Box<dyn Error> { e })?;
-        let size = tiny_skia::IntSize::from_wh(shot.width, shot.height)
-            .ok_or_else(|| format!("KWin sent an empty window: {}x{}", shot.width, shot.height))?;
-        let pixmap = tiny_skia::Pixmap::from_vec(shot.pixels, size)
-            .ok_or("KWin sent fewer pixels than the window size")?;
-        Ok(Capture {
-            pixmap,
-            scale: shot.scale.unwrap_or(1.0) as f32,
-        })
     }
 
     /// Used only for delayed screenshots

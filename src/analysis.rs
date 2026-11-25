@@ -13,7 +13,7 @@ use crate::types::Placement;
 
 pub(crate) mod cosmic;
 mod kwin;
-mod windows;
+pub(crate) mod windows;
 
 pub struct Snapshot {
     pub placements: Vec<Placement>,

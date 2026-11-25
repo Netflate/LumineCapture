@@ -19,6 +19,7 @@ categories = ["multimedia::images", "graphics", "gui"]
 [dependencies]
 # async & core Runtime
 async-trait = "0.1"
+bitflags = "2"
 tokio = { version = "1.50.0", features = ["full"] }
 zbus = { version = "5.14.0", features = ["tokio"] }
 futures = "0.3"

@@ -193,7 +193,7 @@ fn window_rect(
     ))
 }
 
-async fn capture_window() -> Result<crate::types::Capture, BoxErr> {
+pub(crate) async fn capture_window() -> Result<crate::types::Capture, BoxErr> {
     let conn = Connection::session().await?;
     let focused = gnome::focus_window(&conn).await.map_err(|e| {
         if matches!(
@@ -259,11 +259,6 @@ async fn capture_window() -> Result<crate::types::Capture, BoxErr> {
 
 #[async_trait]
 impl CaptureMethod for MutterMethod {
-    async fn capture_active_window(
-        &self,
-    ) -> Result<crate::types::Capture, Box<dyn std::error::Error>> {
-        capture_window().await.map_err(|e| e.to_string().into())
-    }
     async fn capture_frame(
         &self,
         outputs: &[Output],

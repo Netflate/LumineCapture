@@ -1,6 +1,6 @@
 // --full and --window: take the shot and hand it over right away, no overlay and no editor
 
-use crate::backend::{initialize_capture, initialize_overlay};
+use crate::backend::{capture_active_window, initialize_capture, initialize_overlay};
 use crate::profiler::Profiler;
 use crate::renderer;
 use crate::utils::{encode_png, encode_png_with_alpha, get_full_workspace_rect};
@@ -63,7 +63,7 @@ pub async fn window(conn: wayland_client::Connection, launch: Launch) -> Result 
 
     let method = initialize_capture(&conn);
     delay::wait(launch.shot_at, &*method, &mut prof).await?;
-    let capture = method.capture_active_window().await?;
+    let capture = capture_active_window(&conn).await?;
     prof.mark("capture");
     let png = encode_png_with_alpha(capture.pixmap);
     prof.mark("png encoded");

@@ -1723,6 +1723,7 @@ version = "0.4.0"
 dependencies = [
  "ashpd",
  "async-trait",
+ "bitflags",
  "chrono",
  "cosmic-text",
  "dirs",

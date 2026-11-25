@@ -51,24 +51,20 @@ impl CaptureMethod for ImageCopyMethod {
         shm_copy::capture::<ImageCopy<ExtOutputImageCaptureSourceManagerV1>>(&self.conn, outputs)
             .await
     }
+}
 
-    async fn capture_active_window(
-        &self,
-    ) -> Result<crate::types::Capture, Box<dyn std::error::Error>> {
-        let (toplevel, logical_width) = crate::analysis::cosmic::active_window(&self.conn)?;
-        let (pixels, (width, height)) = shm_copy::capture_one::<
-            ImageCopy<ExtForeignToplevelImageCaptureSourceManagerV1>,
-        >(&self.conn, toplevel)
-        .await?;
-        let size = tiny_skia::IntSize::from_wh(width, height)
-            .ok_or("COSMIC returned an empty window image")?;
-        let pixmap = tiny_skia::Pixmap::from_vec(pixels, size)
-            .ok_or("COSMIC returned fewer pixels than the window image size")?;
-        Ok(crate::types::Capture {
-            pixmap,
-            scale: width as f32 / logical_width as f32,
-        })
-    }
+pub(crate) async fn capture_active_window(
+    conn: &Connection,
+) -> Result<crate::types::Capture, Box<dyn std::error::Error>> {
+    let (toplevel, logical_width) = crate::analysis::cosmic::active_window(conn)?;
+    let pixmap = shm_copy::capture_one::<ImageCopy<ExtForeignToplevelImageCaptureSourceManagerV1>>(
+        conn, toplevel,
+    )
+    .await?;
+    Ok(crate::types::Capture {
+        scale: pixmap.width() as f32 / logical_width as f32,
+        pixmap,
+    })
 }
 
 trait SourceManager: Sized + Send + 'static {

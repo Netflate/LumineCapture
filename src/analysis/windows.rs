@@ -189,7 +189,7 @@ fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
     Some(Found::windows(rects))
 }
 
-fn ask<T: DeserializeOwned>(
+pub(crate) fn ask<T: DeserializeOwned>(
     socket: &str,
     message: &[u8],
     answer: &str,
