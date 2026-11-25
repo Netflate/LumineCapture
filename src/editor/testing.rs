@@ -25,6 +25,7 @@ pub fn editor(window: bool) -> EditorState {
             annotations: layer(),
         },
         vec![placement],
+        Vec::new(),
         HashMap::new(),
         TextState {
             font_system: crate::fonts::bundled(),

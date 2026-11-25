@@ -306,6 +306,7 @@ async fn start_capture(
             annotations,
         },
         placements,
+        outputs,
         icons_cache,
         TextState {
             font_system: crate::fonts::bundled(),

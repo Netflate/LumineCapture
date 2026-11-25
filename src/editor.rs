@@ -18,7 +18,7 @@ use crate::interaction::{ClickTarget, DoubleClickTracker};
 use crate::tools::Tool;
 use crate::tools::selection::{global_selection_to_local, selection_edges_for_monitor};
 use crate::types::{
-    AnnDragState, Annotation, Capture, Mode, Placement, PointerState, SelectionEdges,
+    AnnDragState, Annotation, Capture, Mode, Output, Placement, PointerState, SelectionEdges,
     SelectionState, TextEditState, ToolSettings,
 };
 use crate::ui::color_popover::ColorPickerPopover;
@@ -108,6 +108,7 @@ pub struct EditorState {
     pub canvas: Vec<Pixmap>,
     pub dimmed: Vec<Pixmap>,
     pub placements: Vec<Placement>,
+    pub outputs: Vec<Output>,
     pub selected_tool: Tool,
     pub tool_active: bool,
     pub input: InputState,
@@ -187,6 +188,7 @@ impl EditorState {
     pub fn new(
         layers: Layers,
         placements: Vec<Placement>,
+        outputs: Vec<Output>,
         icons_cache: HashMap<&'static str, Tree>,
         text: TextState,
         ocr: OcrState,
@@ -200,6 +202,7 @@ impl EditorState {
             dimmed: layers.dimmed,
             annotations_layer: layers.annotations,
             placements,
+            outputs,
             icons_cache,
             text,
             ocr,

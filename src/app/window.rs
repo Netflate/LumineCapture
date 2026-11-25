@@ -74,6 +74,7 @@ pub async fn run(
             annotations,
         },
         vec![placement],
+        Vec::new(),
         icons.join().map_err(|_| "icons thread panicked")?,
         TextState {
             font_system: crate::fonts::bundled(),

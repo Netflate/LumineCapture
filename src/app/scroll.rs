@@ -162,11 +162,7 @@ pub async fn capture_step(
     );
     let was_grown = scroll.grown();
 
-    let pushed = match overlay
-        .discovered_outputs()
-        .get(scroll.monitor_idx)
-        .cloned()
-    {
+    let pushed = match editor_state.outputs.get(scroll.monitor_idx).cloned() {
         Some(output) => match scroll.capture.capture_frame(&[output]).await {
             Ok(shot) => match shot.frames.first() {
                 Some(frame) => {
@@ -271,7 +267,7 @@ async fn measure(
         return;
     }
 
-    let found = match overlay.discovered_outputs().get(idx).cloned() {
+    let found = match editor_state.outputs.get(idx).cloned() {
         Some(output) => match scroll.capture.capture_frame(&[output]).await {
             Ok(shot) => shot
                 .frames
