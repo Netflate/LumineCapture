@@ -869,7 +869,7 @@ fn render_monitor(
     // to compare the new one against it
     //
     // (a monitor may skip frames, so the shared prev_zone can be outdated for it)
-    let zone = pick::render_zone(editor_state);
+    let (zone, selection_hovered) = pick::render_zone(editor_state);
     let hint = if editor_state.selection.hover().is_some() {
         None
     } else {
@@ -943,6 +943,7 @@ fn render_monitor(
         title,
         dimmed: &mut editor_state.dimmed[i],
         selection: local_sel.as_ref(),
+        selection_hovered,
         selection_hint: local_hint.as_ref(),
         prev_selection: prev_local.as_ref(),
         dirty_rect: dirty_rect.as_ref(),

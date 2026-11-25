@@ -46,6 +46,7 @@ pub struct RenderRequest<'a> {
     pub title: Option<Rect>,
     // selection + magnifier + toolbar
     pub selection: Option<&'a Rect>,
+    pub selection_hovered: bool,
     pub selection_hint: Option<&'a Rect>,
     pub prev_selection: Option<&'a Rect>,
     pub dirty_rect: Option<&'a Rect>,
@@ -307,6 +308,7 @@ pub fn render_frame(req: &mut RenderRequest) {
             &mut Painter::new(req.canvas).with_scale(s),
             sel,
             req.selection_edges,
+            req.selection_hovered,
         );
     }
     if req.selection.is_none()
@@ -549,10 +551,16 @@ pub fn init_dimming(
     }
 }
 
-fn draw_selection_border(p: &mut Painter, sel: &Rect, edges: Option<&SelectionEdges>) {
+fn draw_selection_border(
+    p: &mut Painter,
+    sel: &Rect,
+    edges: Option<&SelectionEdges>,
+    dashed: bool,
+) {
     let cfg = &crate::config::get().selection;
     let stroke = Stroke {
         width: cfg.border_width,
+        dash: dashed.then(selection_dash).flatten(),
         ..Stroke::default()
     };
 
@@ -597,10 +605,11 @@ fn draw_selection_hint(p: &mut Painter, sel: &Rect, dirty: Option<&Rect>) {
     if let Some(path) = rounded_rect_path(&outer, cfg.border_radius, true, true, true, true) {
         let stroke = Stroke {
             width: cfg.border_width,
-            dash: Some(tiny_skia::StrokeDash::new(vec![4.0, 4.0], 0.0).unwrap()),
+            dash: selection_dash(),
             ..Stroke::default()
         };
-        let color = cfg.border.get().with_alpha(55);
+        let border = cfg.border.get();
+        let color = border.with_alpha(border.alpha() / 2);
         if let Some(dirty) = dirty {
             let (cw, ch) = (p.canvas().width(), p.canvas().height());
             if let Some((x, y, w, h)) =
@@ -617,6 +626,10 @@ fn draw_selection_hint(p: &mut Painter, sel: &Rect, dirty: Option<&Rect>) {
             p.stroke_path(&path, color, &stroke);
         }
     }
+}
+
+fn selection_dash() -> Option<tiny_skia::StrokeDash> {
+    tiny_skia::StrokeDash::new(vec![10.0, 6.0], 0.0)
 }
 
 /// Darken the four corners between the sharp rectangle and the rounded border.

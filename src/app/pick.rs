@@ -16,11 +16,10 @@ pub(crate) fn tiny_fresh_drag(state: &EditorState) -> bool {
     state.input.mouse_down && state.input.drag_start.is_some() && tiny(state.selection.zone)
 }
 
-pub(crate) fn render_zone(state: &EditorState) -> Option<Rect> {
-    if tiny_fresh_drag(state) {
-        state.selection.hover()
-    } else {
-        state.selection.zone.or_else(|| state.selection.hover())
+pub(crate) fn render_zone(state: &EditorState) -> (Option<Rect>, bool) {
+    match state.selection.zone {
+        Some(zone) if !tiny_fresh_drag(state) => (Some(zone), false),
+        _ => (state.selection.hover(), true),
     }
 }
 
