@@ -1,3 +1,5 @@
+// Searching windows on screen
+// and capture active window (-w)
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -280,9 +282,11 @@ pub(super) fn query(stop: &AtomicBool) -> Option<super::Found> {
     result.ok().flatten()
 }
 
-fn query_inner(stop: &AtomicBool) -> Result<Option<super::Found>, Box<dyn std::error::Error>> {
-    let conn = Connection::connect_to_env()?;
-    let (globals, mut queue) = registry_queue_init(&conn)?;
+fn enumerate(
+    conn: &Connection,
+    stop: &AtomicBool,
+) -> Result<Option<State>, Box<dyn std::error::Error>> {
+    let (globals, mut queue) = registry_queue_init(conn)?;
     let qh = queue.handle();
     let _workspace_manager =
         globals.bind::<ext_workspace_manager_v1::ExtWorkspaceManagerV1, _, _>(&qh, 1..=1, ())?;
@@ -291,8 +295,9 @@ fn query_inner(stop: &AtomicBool) -> Result<Option<super::Found>, Box<dyn std::e
         1..=1,
         (),
     )?;
-    let cosmic =
-        globals.bind::<zcosmic_toplevel_info_v1::ZcosmicToplevelInfoV1, _, _>(&qh, 3..=3, ())?;
+    let cosmic = globals
+        .bind::<zcosmic_toplevel_info_v1::ZcosmicToplevelInfoV1, _, _>(&qh, 3..=3, ())
+        .map_err(|error| format!("COSMIC toplevel-info bind: {error}"))?;
     let mut state = State {
         outputs: OutputState::new(&globals, &qh),
         windows: Vec::new(),
@@ -320,6 +325,56 @@ fn query_inner(stop: &AtomicBool) -> Result<Option<super::Found>, Box<dyn std::e
         thread::sleep(Duration::from_millis(20));
         queue.roundtrip(&mut state)?;
     }
+    Ok(Some(state))
+}
+
+pub(crate) fn active_window(
+    conn: &Connection,
+) -> Result<
+    (
+        ext_foreign_toplevel_handle_v1::ExtForeignToplevelHandleV1,
+        i32,
+    ),
+    Box<dyn std::error::Error>,
+> {
+    let stop = AtomicBool::new(false);
+    let state = match enumerate(conn, &stop) {
+        Ok(Some(state)) => state,
+        Ok(None) => return Err("COSMIC window lookup was cancelled".into()),
+        Err(error) => {
+            log::debug!("COSMIC active-window lookup failed: {error}");
+            return Err(
+                "capturing the active window isn't supported on this compositor yet".into(),
+            );
+        }
+    };
+    for window in state.windows {
+        let Some(states) = &window.states else {
+            continue;
+        };
+        if window.closed
+            || states.contains(&(zcosmic_toplevel_handle_v1::State::Minimized as u32))
+            || !states.contains(&(zcosmic_toplevel_handle_v1::State::Activated as u32))
+        {
+            continue;
+        }
+        if let Some((_, _, _, width, _)) = window
+            .geometries
+            .iter()
+            .find(|(_, _, _, width, height)| *width > 0 && *height > 0)
+        {
+            return Ok((window.foreign, *width));
+        }
+        return Err("COSMIC did not report active-window geometry".into());
+    }
+    Err("COSMIC did not report an active window".into())
+}
+
+fn query_inner(stop: &AtomicBool) -> Result<Option<super::Found>, Box<dyn std::error::Error>> {
+    let conn = Connection::connect_to_env()?;
+    let Some(state) = enumerate(&conn, stop)? else {
+        return Ok(None);
+    };
     let active: HashSet<_> = state
         .workspaces
         .iter()

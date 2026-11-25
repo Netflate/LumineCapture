@@ -17,8 +17,9 @@ use crate::utils::to_rgba;
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(super) trait Protocol: Sized + 'static {
+    type Source: Send;
     fn bind(globals: &GlobalList, qh: &QueueHandle<State>) -> Result<Self, String>;
-    fn request(&mut self, output: &wl_output::WlOutput, idx: usize, qh: &QueueHandle<State>);
+    fn request(&mut self, source: &Self::Source, idx: usize, qh: &QueueHandle<State>);
     fn copy(
         &mut self,
         idx: usize,
@@ -29,11 +30,12 @@ pub(super) trait Protocol: Sized + 'static {
     fn destroy(self);
 }
 
-struct Target {
-    wl_output: wl_output::WlOutput,
+struct Target<S> {
+    source: S,
     transform: wl_output::Transform,
     size: Option<(i32, i32)>,
     position: Option<(i32, i32)>,
+    keep_alpha: bool,
 }
 
 #[derive(Default)]
@@ -63,18 +65,19 @@ pub(super) fn supported(conn: &Connection, interfaces: &[&str]) -> bool {
     })
 }
 
-pub(super) async fn capture<P: Protocol>(
+pub(super) async fn capture<P: Protocol<Source = wl_output::WlOutput>>(
     conn: &Connection,
     outputs: &[Output],
 ) -> Result<CaptureResult, Box<dyn std::error::Error>> {
     let conn = conn.clone();
-    let targets: Vec<Target> = outputs
+    let targets: Vec<Target<P::Source>> = outputs
         .iter()
         .map(|o| Target {
-            wl_output: o.wl_output.clone(),
+            source: o.wl_output.clone(),
             transform: o.info.transform,
             size: o.info.logical_size,
             position: o.info.logical_position,
+            keep_alpha: false,
         })
         .collect();
 
@@ -84,7 +87,7 @@ pub(super) async fn capture<P: Protocol>(
 
 fn capture_all<P: Protocol>(
     conn: &Connection,
-    targets: &[Target],
+    targets: &[Target<P::Source>],
 ) -> Result<Vec<MonitorFrame>, String> {
     // separate registry queue from overlay backend, but still the same connection
     let (globals, mut queue) =
@@ -101,7 +104,7 @@ fn capture_all<P: Protocol>(
     let deadline = Instant::now() + FRAME_TIMEOUT;
 
     for (i, t) in targets.iter().enumerate() {
-        protocol.request(&t.wl_output, i, &qh);
+        protocol.request(&t.source, i, &qh);
     }
 
     dispatch_until(&mut queue, &mut state, deadline, |s| {
@@ -111,20 +114,28 @@ fn capture_all<P: Protocol>(
     })?;
     check_failed(&state)?;
 
-    let mut pending: Vec<(RawPool, wl_buffer::WlBuffer, bool)> = Vec::with_capacity(targets.len());
+    let mut pending: Vec<(RawPool, wl_buffer::WlBuffer, (bool, bool))> =
+        Vec::with_capacity(targets.len());
     for (i, slot) in state.slots.iter().enumerate() {
+        let target = &targets[i];
         let (w, h) = slot
             .size
-            .ok_or_else(|| format!("output {i}: no buffer size"))?;
-        let (format, bgr) = pick_format(&slot.formats)
-            .ok_or_else(|| format!("output {i}: no usable shm format in {:?}", slot.formats))?;
+            .ok_or_else(|| format!("capture target {i}: no buffer size"))?;
+        let (format, bgr, format_has_alpha) = pick_format(&slot.formats, target.keep_alpha)
+            .ok_or_else(|| {
+                format!(
+                    "capture target {i}: no usable shm format in {:?}",
+                    slot.formats
+                )
+            })?;
+        let keep_alpha = target.keep_alpha && format_has_alpha;
         // one Pool per monitors, otherwise it doesn't work at least on Niri
         let mut pool = RawPool::new(slot.stride as usize * h as usize, &state.shm)
-            .map_err(|e| format!("output {i}: shm pool: {e}"))?;
+            .map_err(|e| format!("capture target {i}: shm pool: {e}"))?;
         let buffer = pool.create_buffer(0, w as i32, h as i32, slot.stride as i32, format, (), &qh);
 
         protocol.copy(i, &buffer, (w, h), &qh);
-        pending.push((pool, buffer, bgr));
+        pending.push((pool, buffer, (bgr, keep_alpha)));
     }
 
     dispatch_until(&mut queue, &mut state, deadline, |s| {
@@ -133,13 +144,15 @@ fn capture_all<P: Protocol>(
     check_failed(&state)?;
 
     let mut frames = Vec::with_capacity(targets.len());
-    for (i, ((mut pool, buffer, bgr), target)) in pending.into_iter().zip(targets).enumerate() {
+    for (i, ((mut pool, buffer, (bgr, keep_alpha)), target)) in
+        pending.into_iter().zip(targets).enumerate()
+    {
         let slot = &state.slots[i];
         let (w, h) = slot.size.unwrap_or_default();
 
         let mut pixels = read_rows(pool.mmap(), w, h, slot.stride, slot.y_invert);
         buffer.destroy();
-        to_rgba(&mut pixels, bgr, false);
+        to_rgba(&mut pixels, bgr, keep_alpha);
         let transform = slot.transform.unwrap_or(target.transform);
         let (pixels, w, h) = untransform(pixels, w, h, transform);
 
@@ -161,6 +174,24 @@ fn capture_all<P: Protocol>(
     let _ = queue.flush();
 
     Ok(frames)
+}
+
+pub(super) async fn capture_one<P: Protocol>(
+    conn: &Connection,
+    source: P::Source,
+) -> Result<(Vec<u8>, (u32, u32)), Box<dyn std::error::Error>> {
+    let conn = conn.clone();
+    let targets = [Target {
+        source,
+        transform: wl_output::Transform::Normal,
+        size: None,
+        position: None,
+        keep_alpha: true,
+    }];
+    let mut frames =
+        tokio::task::spawn_blocking(move || capture_all::<P>(&conn, &targets)).await??;
+    let frame = frames.pop().ok_or("window capture returned no frame")?;
+    Ok((frame.pixels, (frame.pw_width, frame.pw_height)))
 }
 
 fn read_rows(canvas: &[u8], w: u32, h: u32, stride: u32, y_invert: bool) -> Vec<u8> {
@@ -219,15 +250,23 @@ fn untransform(
     (out, dw as u32, dh as u32)
 }
 
-fn pick_format(formats: &[wl_shm::Format]) -> Option<(wl_shm::Format, bool)> {
-    [
-        (wl_shm::Format::Xrgb8888, true),
-        (wl_shm::Format::Argb8888, true),
-        (wl_shm::Format::Xbgr8888, false),
-        (wl_shm::Format::Abgr8888, false),
-    ]
-    .into_iter()
-    .find(|(f, _)| formats.contains(f))
+fn pick_format(formats: &[wl_shm::Format], alpha: bool) -> Option<(wl_shm::Format, bool, bool)> {
+    let candidates = if alpha {
+        [
+            (wl_shm::Format::Argb8888, true, true),
+            (wl_shm::Format::Abgr8888, false, true),
+            (wl_shm::Format::Xrgb8888, true, false),
+            (wl_shm::Format::Xbgr8888, false, false),
+        ]
+    } else {
+        [
+            (wl_shm::Format::Xrgb8888, true, false),
+            (wl_shm::Format::Argb8888, true, true),
+            (wl_shm::Format::Xbgr8888, false, false),
+            (wl_shm::Format::Abgr8888, false, true),
+        ]
+    };
+    candidates.into_iter().find(|(f, _, _)| formats.contains(f))
 }
 
 fn check_failed(state: &State) -> Result<(), String> {
@@ -355,18 +394,25 @@ mod tests {
             Format::Argb8888,
             Format::Xrgb8888,
         ];
-        assert_eq!(pick_format(&all), Some((Format::Xrgb8888, true)));
+        assert_eq!(
+            pick_format(&all, false),
+            Some((Format::Xrgb8888, true, false))
+        );
 
         assert_eq!(
-            pick_format(&[Format::Abgr8888, Format::Argb8888]),
-            Some((Format::Argb8888, true))
+            pick_format(&[Format::Abgr8888, Format::Argb8888], false),
+            Some((Format::Argb8888, true, true))
         );
         assert_eq!(
-            pick_format(&[Format::Xbgr8888]),
-            Some((Format::Xbgr8888, false))
+            pick_format(&[Format::Xbgr8888], false),
+            Some((Format::Xbgr8888, false, false))
         );
-        assert_eq!(pick_format(&[]), None);
-        assert_eq!(pick_format(&[Format::Rgb565]), None);
+        assert_eq!(pick_format(&[], false), None);
+        assert_eq!(pick_format(&[Format::Rgb565], false), None);
+        assert_eq!(
+            pick_format(&all, true),
+            Some((Format::Argb8888, true, true))
+        );
     }
 
     #[test]

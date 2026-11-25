@@ -45,6 +45,7 @@ struct Screencopy {
 }
 
 impl Protocol for Screencopy {
+    type Source = wl_output::WlOutput;
     fn bind(globals: &GlobalList, qh: &QueueHandle<State>) -> Result<Self, String> {
         Ok(Self {
             manager: globals
@@ -54,7 +55,7 @@ impl Protocol for Screencopy {
         })
     }
 
-    fn request(&mut self, output: &wl_output::WlOutput, idx: usize, qh: &QueueHandle<State>) {
+    fn request(&mut self, output: &Self::Source, idx: usize, qh: &QueueHandle<State>) {
         self.frames
             .push(self.manager.capture_output(0, output, qh, idx));
     }

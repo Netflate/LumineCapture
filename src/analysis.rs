@@ -11,7 +11,7 @@ use tiny_skia::Rect;
 
 use crate::types::Placement;
 
-mod cosmic;
+pub(crate) mod cosmic;
 mod kwin;
 mod windows;
 
