@@ -49,6 +49,11 @@ pub(crate) async fn capture_active_window(
             .map_err(|e| e.to_string().into())
     } else if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         wayland::capture::hyprland::capture_active_window(conn).await
+    } else if on_niri() {
+        // niri implements Mutter's ScreenCast API for xdg-desktop-portal-gnome, so we reuse it
+        wayland::capture::mutter::capture_niri_window()
+            .await
+            .map_err(|e| e.to_string().into())
     } else if on("COSMIC") {
         wayland::capture::image_copy::capture_active_window(conn).await
     } else {

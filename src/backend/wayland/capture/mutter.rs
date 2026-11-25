@@ -1,7 +1,11 @@
-// ── GNOME Mutter ScreenCast capture backend ────────────────────────────────
+// ── GNOME (and Niri for -w) Mutter ScreenCast capture backend ────────────────────────────────
 //
 // Bypasses xdg-desktop-portal, talks to mutter's private org.gnome.Mutter.ScreenCast directly
 // The interface has no stability promise and can be locked down
+//
+// Yes, Niri, since it serves Mutter's ScreenCast D-Bus API so xdg-desktop-portal-gnome works on it
+// that's kinda the only way to capture one window without touching the clipboard
+
 #[derive(Default)]
 pub struct MutterMethod {
     hold: AtomicBool,
@@ -193,6 +197,59 @@ fn window_rect(
     ))
 }
 
+async fn cast_window(conn: &Connection, window_id: u64) -> Result<stream::PipewireFrame, BoxErr> {
+    let path = ScreenCastProxy::new(conn)
+        .await?
+        .create_session(HashMap::new())
+        .await?;
+    let session = SessionProxy::builder(conn).path(path)?.build().await?;
+    let result: Result<stream::PipewireFrame, BoxErr> = async {
+        let stream_path = session
+            .record_window(HashMap::from([
+                ("window-id", Value::U64(window_id)),
+                ("cursor-mode", Value::U32(0)),
+                ("is-recording", Value::Bool(true)),
+            ]))
+            .await?;
+        let stream_proxy = StreamProxy::builder(conn)
+            .path(stream_path)?
+            .build()
+            .await?;
+        let mut added = stream_proxy.receive_pipe_wire_stream_added().await?;
+        if crate::backend::desktop_is("GNOME") {
+            gnome::claim_recording(conn).await;
+        }
+        session.start().await?;
+        let signal = tokio::time::timeout(NODE_TIMEOUT, added.next())
+            .await
+            .map_err(|_| "mutter didn't announce a PipeWire node in time")?
+            .ok_or("mutter closed the stream before announcing a node")?;
+        Ok(stream::capture_window(signal.args()?.node_id, None).map_err(|e| e.to_string())?)
+    }
+    .await;
+    stop(&session).await;
+    result
+}
+
+fn crop_pixmap(
+    frame: &stream::PipewireFrame,
+    (x, y, width, height): (u32, u32, u32, u32),
+) -> Result<Pixmap, BoxErr> {
+    let size = IntSize::from_wh(width, height).ok_or("empty active window image")?;
+    let mut pixmap =
+        Pixmap::new(size.width(), size.height()).ok_or("couldn't allocate active window image")?;
+    let row_bytes = size.width() as usize * 4;
+    for (dst, row) in pixmap.data_mut().chunks_exact_mut(row_bytes).zip(0..) {
+        let start = (y as usize + row) * frame.stride as usize + x as usize * 4;
+        let src = frame
+            .pixels
+            .get(start..start + row_bytes)
+            .ok_or("PipeWire window row is truncated")?;
+        dst.copy_from_slice(src);
+    }
+    Ok(pixmap)
+}
+
 pub(crate) async fn capture_window() -> Result<crate::types::Capture, BoxErr> {
     let conn = Connection::session().await?;
     let focused = gnome::focus_window(&conn).await.map_err(|e| {
@@ -207,54 +264,39 @@ pub(crate) async fn capture_window() -> Result<crate::types::Capture, BoxErr> {
             format!("GNOME Shell extension call failed: {e}")
         }
     })?;
-    let path = ScreenCastProxy::new(&conn)
-        .await?
-        .create_session(HashMap::new())
-        .await?;
-    let session = SessionProxy::builder(&conn).path(path)?.build().await?;
-    let result = async {
-        let stream_path = session
-            .record_window(HashMap::from([
-                ("window-id", Value::U64(focused.id)),
-                ("cursor-mode", Value::U32(0)),
-                ("is-recording", Value::Bool(true)),
-            ]))
-            .await?;
-        let stream_proxy = StreamProxy::builder(&conn)
-            .path(stream_path)?
-            .build()
-            .await?;
-        let mut added = stream_proxy.receive_pipe_wire_stream_added().await?;
-        gnome::claim_recording(&conn).await;
-        session.start().await?;
-        let signal = tokio::time::timeout(NODE_TIMEOUT, added.next())
-            .await
-            .map_err(|_| "mutter didn't announce a PipeWire node in time")?
-            .ok_or("mutter closed the stream before announcing a node")?;
-        let frame =
-            stream::capture_window(signal.args()?.node_id, None).map_err(|e| e.to_string())?;
-        let crop = frame.crop.ok_or("Mutter didn't report the window size")?;
-        let (x, y, width, height, k) = window_rect(focused.frame, focused.buffer, crop)?;
-        let size = IntSize::from_wh(width, height).ok_or("empty active window image")?;
-        let mut pixmap = Pixmap::new(size.width(), size.height())
-            .ok_or("couldn't allocate active window image")?;
-        let row_bytes = size.width() as usize * 4;
-        for (dst, row) in pixmap.data_mut().chunks_exact_mut(row_bytes).zip(0..) {
-            let start = (y as usize + row) * frame.stride as usize + x as usize * 4;
-            let src = frame
-                .pixels
-                .get(start..start + row_bytes)
-                .ok_or("PipeWire window row is truncated")?;
-            dst.copy_from_slice(src);
-        }
-        Ok(crate::types::Capture {
-            pixmap,
-            scale: k as f32,
-        })
-    }
-    .await;
-    stop(&session).await;
-    result
+    let frame = cast_window(&conn, focused.id).await?;
+    let crop = frame.crop.ok_or("Mutter didn't report the window size")?;
+    let (x, y, width, height, k) = window_rect(focused.frame, focused.buffer, crop)?;
+    Ok(crate::types::Capture {
+        pixmap: crop_pixmap(&frame, (x, y, width, height))?,
+        scale: k as f32,
+    })
+}
+
+pub(crate) async fn capture_niri_window() -> Result<crate::types::Capture, BoxErr> {
+    let socket = std::env::var("NIRI_SOCKET").map_err(|_| "NIRI_SOCKET is not set")?;
+    let stop = AtomicBool::new(false);
+    let window_id = crate::analysis::windows::ask::<u64>(
+        &socket,
+        b"\"FocusedWindow\"\n",
+        "/Ok/FocusedWindow/id",
+        &stop,
+    )
+    .ok_or("niri didn't return the focused window id")?;
+    let scale = crate::analysis::windows::ask::<f64>(
+        &socket,
+        b"\"FocusedOutput\"\n",
+        "/Ok/FocusedOutput/logical/scale",
+        &stop,
+    )
+    .ok_or("niri didn't return the focused output scale")?;
+    let conn = Connection::session().await?;
+    let frame = cast_window(&conn, window_id).await?;
+    let crop = frame.crop.unwrap_or((0, 0, frame.width, frame.height));
+    Ok(crate::types::Capture {
+        pixmap: crop_pixmap(&frame, crop)?,
+        scale: scale as f32,
+    })
 }
 
 #[async_trait]

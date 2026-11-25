@@ -38,7 +38,7 @@ wl-clipboard-rs = "0.9.3"
 
 # system & os interactions
 dirs = "7.0"
-nix = { version = "0.31.2", features = ["fs", "process", "poll", "feature", "socket", "signal"] }
+nix = { version = "0.31.2", features = ["fs", "process", "poll", "feature", "socket", "signal", "mman", "ioctl"] }
 rustix = { version = "1.1.4", features = ["event"] }
 
 # graphics

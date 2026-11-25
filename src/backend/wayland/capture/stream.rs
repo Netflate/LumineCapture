@@ -3,9 +3,66 @@ use pipewire as pw;
 use pw::{properties::properties, spa};
 use spa::param::video::VideoFormat;
 use spa::pod::Pod;
-use std::os::fd::{BorrowedFd, OwnedFd};
+use std::num::NonZeroUsize;
+use std::os::fd::{BorrowedFd, OwnedFd, RawFd};
+use std::ptr::NonNull;
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::time::Duration;
+
+// DMA-BUF reading exists only for niri 26.04 and older: their PipeWire streams offer no shm
+// at all (shm landed in niri main in September 2026).
+// TODO: temporary, drop once niri releases with shm replace 26.04 in distros
+// Everyone else  works with the shm format we offer first and never gets here.
+// basically what we are doing here is what usually compositor itself handles
+//
+// struct dma_buf_sync is a single u64 of flags from linux/dma-buf.h:
+// READ = 1, START = 0, END = 4
+nix::ioctl_write_ptr!(dma_buf_sync, b'b', 0, u64);
+
+const SYNC_START_READ: u64 = 1;
+const SYNC_END_READ: u64 = 5;
+
+struct DmaBufMap {
+    fd: RawFd,
+    address: NonNull<std::ffi::c_void>,
+    length: usize,
+}
+
+impl DmaBufMap {
+    fn bytes(&self) -> &[u8] {
+        unsafe { std::slice::from_raw_parts(self.address.as_ptr().cast::<u8>(), self.length) }
+    }
+}
+
+impl Drop for DmaBufMap {
+    fn drop(&mut self) {
+        let _ = unsafe { dma_buf_sync(self.fd, &SYNC_END_READ) };
+        let _ = unsafe { nix::sys::mman::munmap(self.address, self.length) };
+    }
+}
+
+fn map_dmabuf(fd: RawFd, length: NonZeroUsize) -> Result<DmaBufMap, String> {
+    let borrowed_fd = unsafe { BorrowedFd::borrow_raw(fd) };
+    let address = unsafe {
+        nix::sys::mman::mmap(
+            None,
+            length,
+            nix::sys::mman::ProtFlags::PROT_READ,
+            nix::sys::mman::MapFlags::MAP_SHARED,
+            borrowed_fd,
+            0,
+        )
+    }
+    .map_err(|e| format!("Failed to map DMA-BUF: {e}"))?;
+    let map = DmaBufMap {
+        fd,
+        address,
+        length: length.get(),
+    };
+    unsafe { dma_buf_sync(fd, &SYNC_START_READ) }
+        .map_err(|e| format!("Failed to start DMA-BUF read synchronization: {e}"))?;
+    Ok(map)
+}
 
 struct UserData {
     format: spa::param::video::VideoInfoRaw,
@@ -167,15 +224,17 @@ fn run_stream(
         .register()
         .map_err(|e| format!("Failed to register stream listener: {e}"))?;
 
-    let mut params_buf = Vec::new();
-    let pod = build_format_pod(&mut params_buf, window);
+    let mut shm_params_buf = Vec::new();
+    let shm_pod = build_format_pod(&mut shm_params_buf, window, false);
+    let mut dmabuf_params_buf = Vec::new();
+    let dmabuf_pod = build_format_pod(&mut dmabuf_params_buf, window, true);
 
     stream
         .connect(
             spa::utils::Direction::Input,
             Some(node_id),
             pw::stream::StreamFlags::AUTOCONNECT | pw::stream::StreamFlags::MAP_BUFFERS,
-            &mut [pod],
+            &mut [shm_pod, dmabuf_pod],
         )
         .map_err(|e| format!("Failed to connect stream: {e}"))?;
 
@@ -183,7 +242,7 @@ fn run_stream(
     Ok(())
 }
 
-fn build_format_pod(buffer: &mut Vec<u8>, window: bool) -> &Pod {
+fn build_format_pod(buffer: &mut Vec<u8>, window: bool, linear_dmabuf: bool) -> &Pod {
     use spa::pod::serialize::PodSerializer;
     use spa::pod::{ChoiceValue, Object, Property, PropertyFlags, Value};
     use spa::sys::*;
@@ -204,37 +263,47 @@ fn build_format_pod(buffer: &mut Vec<u8>, window: bool) -> &Pod {
             VideoFormat::RGBA,
         ]
     };
+    let mut properties = vec![
+        Property {
+            key: SPA_FORMAT_mediaType,
+            flags: PropertyFlags::empty(),
+            value: Value::Id(Id(SPA_MEDIA_TYPE_video)),
+        },
+        Property {
+            key: SPA_FORMAT_mediaSubtype,
+            flags: PropertyFlags::empty(),
+            value: Value::Id(Id(SPA_MEDIA_SUBTYPE_raw)),
+        },
+        Property {
+            // previously it supported only BGRA
+            // added some of the others since cosmic didn't return BGRA
+            key: SPA_FORMAT_VIDEO_format,
+            flags: PropertyFlags::empty(),
+            value: Value::Choice(ChoiceValue::Id(Choice(
+                ChoiceFlags::empty(),
+                ChoiceEnum::Enum {
+                    default: Id(formats[0].as_raw()),
+                    alternatives: formats.iter().map(|f| Id(f.as_raw())).collect(),
+                },
+            ))),
+        },
+    ];
+
+    if linear_dmabuf {
+        // LINEAR is the only modifier we can safely read on the CPU.
+        properties.push(Property {
+            key: SPA_FORMAT_VIDEO_modifier,
+            flags: PropertyFlags::MANDATORY,
+            value: Value::Long(0),
+        });
+    }
 
     PodSerializer::serialize(
         std::io::Cursor::new(&mut *buffer),
         &Value::Object(Object {
             type_: SPA_TYPE_OBJECT_Format,
             id: SPA_PARAM_EnumFormat,
-            properties: vec![
-                Property {
-                    key: SPA_FORMAT_mediaType,
-                    flags: PropertyFlags::empty(),
-                    value: Value::Id(Id(SPA_MEDIA_TYPE_video)),
-                },
-                Property {
-                    key: SPA_FORMAT_mediaSubtype,
-                    flags: PropertyFlags::empty(),
-                    value: Value::Id(Id(SPA_MEDIA_SUBTYPE_raw)),
-                },
-                Property {
-                    // previously it supported only BGRA
-                    // added some of the others since cosmic didn't return BGRA
-                    key: SPA_FORMAT_VIDEO_format,
-                    flags: PropertyFlags::empty(),
-                    value: Value::Choice(ChoiceValue::Id(Choice(
-                        ChoiceFlags::empty(),
-                        ChoiceEnum::Enum {
-                            default: Id(formats[0].as_raw()),
-                            alternatives: formats.iter().map(|f| Id(f.as_raw())).collect(),
-                        },
-                    ))),
-                },
-            ],
+            properties,
         }),
     )
     .unwrap();
@@ -300,23 +369,14 @@ fn frame_from_data(
         chunk.size() as usize,
         chunk.stride(),
     );
-    if size == 0 {
+    if size == 0 || chunk.flags().contains(spa::buffer::ChunkFlags::CORRUPTED) {
         return Ok(None);
     }
-    let bytes = data
-        .data()
-        .ok_or_else(|| "PipeWire sent a buffer that can't be mapped (DMA-BUF?)".to_string())?;
     let dims = user_data.format.size();
     let (width, height) = (dims.width, dims.height);
     if width == 0 || height == 0 {
         return Ok(None);
     }
-    let Some(end) = offset.checked_add(size) else {
-        return Ok(None);
-    };
-    let Some(slice) = bytes.get(offset..end) else {
-        return Ok(None);
-    };
     let format = user_data.format.format();
     let bgr = match format {
         VideoFormat::BGRA | VideoFormat::BGRx => true,
@@ -329,7 +389,30 @@ fn frame_from_data(
         width.saturating_mul(4)
     };
     let keep_alpha = keep_alpha && matches!(format, VideoFormat::BGRA | VideoFormat::RGBA);
-    let mut pixels = slice.to_vec();
+    let mut pixels = if data.type_() == spa::buffer::DataType::DmaBuf {
+        let Some(data_length) = (stride as usize).checked_mul(height as usize) else {
+            return Ok(None);
+        };
+        let Some(length) = offset.checked_add(data_length) else {
+            return Ok(None);
+        };
+        let Some(length) = NonZeroUsize::new(length) else {
+            return Ok(None);
+        };
+        let map = map_dmabuf(data.fd(), length)?;
+        map.bytes()[offset..].to_vec()
+    } else {
+        let bytes = data
+            .data()
+            .ok_or_else(|| "PipeWire sent a buffer that can't be mapped (DMA-BUF?)".to_string())?;
+        let Some(end) = offset.checked_add(size) else {
+            return Ok(None);
+        };
+        let Some(slice) = bytes.get(offset..end) else {
+            return Ok(None);
+        };
+        slice.to_vec()
+    };
     to_rgba(&mut pixels, bgr, keep_alpha);
     Ok(Some(PipewireFrame {
         pixels,
