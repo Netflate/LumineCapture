@@ -27,13 +27,11 @@ use wayland_protocols::ext::workspace::v1::client::{
 // But the whole cosmic-workspace file is dead weight: it's only here because the deprecated
 // workspace_enter/leave events point at its zcosmic_workspace_handle_v1. And we can't just
 // delete those events, opcodes are positions in the XML, so everything after them would shift.
-#[allow(unused_imports)]
 mod cosmic_protocol {
     pub mod __interfaces {
         mod workspace {
             use wayland_client::backend as wayland_backend;
             use wayland_client::protocol::__interfaces::*;
-            use wayland_protocols::ext::workspace::v1::client::__interfaces::*;
             wayland_scanner::generate_interfaces!("protocols/cosmic-workspace-unstable-v1.xml");
         }
         mod toplevel {
@@ -53,26 +51,8 @@ mod cosmic_protocol {
         use wayland_client::protocol::*;
         use wayland_protocols::ext::foreign_toplevel_list::v1::client::*;
         use wayland_protocols::ext::workspace::v1::client::*;
-        mod workspace {
-            use super::super::__interfaces::*;
-            use wayland_client;
-            use wayland_client::protocol::*;
-            use wayland_protocols::ext::workspace::v1::client::*;
-            wayland_scanner::generate_client_code!("protocols/cosmic-workspace-unstable-v1.xml");
-        }
-        mod toplevel {
-            use super::super::__interfaces::*;
-            use super::workspace::zcosmic_workspace_handle_v1;
-            use wayland_client;
-            use wayland_client::protocol::*;
-            use wayland_protocols::ext::foreign_toplevel_list::v1::client::*;
-            use wayland_protocols::ext::workspace::v1::client::*;
-            wayland_scanner::generate_client_code!(
-                "protocols/cosmic-toplevel-info-unstable-v1.xml"
-            );
-        }
-        pub use toplevel::*;
-        pub use workspace::*;
+        wayland_scanner::generate_client_code!("protocols/cosmic-workspace-unstable-v1.xml");
+        wayland_scanner::generate_client_code!("protocols/cosmic-toplevel-info-unstable-v1.xml");
     }
 }
 
