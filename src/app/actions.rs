@@ -38,19 +38,32 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
     let busy = editor_state.tool_active || editor_state.input.mouse_down;
     match action {
         Action::Accept => {
-            if editor_state.selection.zone.is_none()
-                && let Some(hint) = editor_state
-                    .selection
-                    .hover()
-                    .or_else(|| crate::app::shown_hint(editor_state))
+            let picked = editor_state
+                .selection
+                .zone
+                .is_none()
+                .then(|| {
+                    editor_state
+                        .selection
+                        .hover()
+                        .or_else(|| crate::app::shown_hint(editor_state))
+                })
+                .flatten();
+            if let Some(zone) = picked
+                && crate::tools::ocr::awaiting(editor_state)
             {
-                editor_state.selection.zone = Some(hint);
-                editor_state.record_crop(None);
-                editor_state.damage_rects.push(DamageZone::Global(hint));
-                crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
-            }
-            if !tool_copy(editor_state, dirty_mask) && !editor_state.to.is_empty() {
-                editor_state.finish = Some(editor_state.to);
+                crate::tools::ocr::scan_zone(editor_state, zone, dirty_mask);
+                refresh_panels(editor_state, dirty_mask);
+            } else {
+                if let Some(hint) = picked {
+                    editor_state.selection.zone = Some(hint);
+                    editor_state.record_crop(None);
+                    editor_state.damage_rects.push(DamageZone::Global(hint));
+                    crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
+                }
+                if !tool_copy(editor_state, dirty_mask) && !editor_state.to.is_empty() {
+                    editor_state.finish = Some(editor_state.to);
+                }
             }
         }
         Action::LastSelection => {

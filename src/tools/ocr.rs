@@ -243,6 +243,19 @@ fn end_region_drag(state: &mut EditorState) {
         return;
     }
 
+    if crate::app::pick::tiny(state.selection.zone)
+        && let Some(hover) = state.selection.hover()
+    {
+        if let Some(old) = state.selection.zone {
+            state.damage_rects.push(DamageZone::Global(old));
+        }
+        state.selection.zone = Some(hover);
+        state.damage_rects.push(DamageZone::Global(hover));
+        state.ocr.await_region = false;
+        start_ocr(state);
+        return;
+    }
+
     restore_zone(state);
 
     if state.ocr.await_region {
@@ -337,13 +350,6 @@ pub fn interrupt_scan(state: &mut EditorState, dirty_mask: &mut u32) -> bool {
 }
 
 pub fn scan_all(state: &mut EditorState, dirty_mask: &mut u32) {
-    if state.ocr.runtime.is_busy() {
-        return;
-    }
-    if !state.ocr.models.active_installed() {
-        ask_for_model(state);
-        return;
-    }
     let whole = state.whole_zone(state.input.pointer.monitor_idx);
     let Some(zone) = (if state.sheet.is_some() {
         state.crop().or(whole)
@@ -352,6 +358,17 @@ pub fn scan_all(state: &mut EditorState, dirty_mask: &mut u32) {
     }) else {
         return;
     };
+    scan_zone(state, zone, dirty_mask);
+}
+
+pub fn scan_zone(state: &mut EditorState, zone: Rect, dirty_mask: &mut u32) {
+    if state.ocr.runtime.is_busy() {
+        return;
+    }
+    if !state.ocr.models.active_installed() {
+        ask_for_model(state);
+        return;
+    }
     damage_all(state);
     if let Some(old) = state.selection.zone {
         state.damage_rects.push(DamageZone::Global(old));

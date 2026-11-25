@@ -78,7 +78,10 @@ pub(crate) fn update(state: &mut EditorState, dirty_mask: &mut u32) {
         && state.sheet.is_none()
         && state.scroll.is_none()
         && state.mode != Mode::Pick
-        && state.selected_tool == crate::tools::Tool::Selection
+        && matches!(
+            state.selected_tool,
+            crate::tools::Tool::Selection | crate::tools::Tool::Ocr
+        )
         && state.input.hovering
         && super::input::ui_none(state);
     let stack = if active { stack(state) } else { Vec::new() };
