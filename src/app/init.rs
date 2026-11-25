@@ -2,7 +2,7 @@
 // from captured frames, rendering layers, monitor placements, toolbar icon cache,
 // and performing the initial paint before entering the main event loop
 
-use crate::backend::ScreenOverlay;
+use crate::backend::{ScreenOverlay, desktop_is, gnome};
 use crate::editor::EditorState;
 use crate::profiler::Profiler;
 use crate::renderer;
@@ -12,6 +12,26 @@ use crate::ui::toolbar::{ToolbarButton, ToolbarItem};
 use std::collections::HashMap;
 use tiny_skia::{IntSize, Pixmap};
 use usvg::Tree;
+use zbus::Connection;
+
+pub async fn active_output(overlay: &mut dyn ScreenOverlay, outputs: &[Output]) -> Option<usize> {
+    if desktop_is("GNOME") {
+        // GNOME works via extension
+        let pointer = async { gnome::pointer(&Connection::session().await?).await };
+        let (x, y) = pointer
+            .await
+            .inspect_err(|e| log::warn!("{}", gnome::extension_error("-m", e)))
+            .ok()?;
+        build_placements(outputs, false).iter().position(|p| {
+            let ((left, top), (width, height)) = (p.position, p.size);
+            (left..left + width).contains(&x) && (top..top + height).contains(&y)
+        })
+    } else {
+        // everyone else works via layer-shell creation
+        // layer-shell is intentionally not working on gnome
+        overlay.active_output()
+    }
+}
 
 pub fn build_captures(frames: Vec<MonitorFrame>) -> Result<Vec<Capture>, String> {
     frames

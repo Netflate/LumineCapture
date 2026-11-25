@@ -16,6 +16,10 @@ const XML = `<node>
             <arg name="frame" type="(iiii)" direction="out" />
             <arg name="buffer" type="(iiii)" direction="out" />
         </method>
+        <method name="GetPointer">
+            <arg name="x" type="i" direction="out" />
+            <arg name="y" type="i" direction="out" />
+        </method>
         <method name="GetWindows">
             <arg name="frames" type="a(iiii)" direction="out" />
         </method>
@@ -69,6 +73,11 @@ export default class LumineCaptureExtension extends Extension {
         invocation.return_value(new GLib.Variant('(t(iiii)(iiii))', [
             window.get_id(), rectTuple(window.get_frame_rect()), rectTuple(window.get_buffer_rect()),
         ]));
+    }
+
+    GetPointerAsync(_params, invocation) {
+        const [x, y] = global.get_pointer();
+        invocation.return_value(new GLib.Variant('(ii)', [x, y]));
     }
 
     async GetWindowsAsync(_params, invocation) {

@@ -17,6 +17,7 @@ pub struct FocusWindow {
 )]
 trait Shell {
     fn get_focus_window(&self) -> zbus::Result<(u64, Rect, Rect)>;
+    fn get_pointer(&self) -> zbus::Result<(i32, i32)>;
     fn get_windows(&self) -> zbus::Result<Vec<Rect>>;
     fn keep_above(&self) -> zbus::Result<()>;
     fn passthrough(&self) -> zbus::Result<()>;
@@ -33,6 +34,29 @@ async fn proxy(conn: &Connection) -> zbus::Result<ShellProxy<'_>> {
 pub async fn focus_window(conn: &Connection) -> zbus::Result<FocusWindow> {
     let (id, frame, buffer) = proxy(conn).await?.get_focus_window().await?;
     Ok(FocusWindow { id, frame, buffer })
+}
+
+pub async fn pointer(conn: &Connection) -> zbus::Result<(i32, i32)> {
+    proxy(conn).await?.get_pointer().await
+}
+
+pub fn extension_error(feature: &str, error: &zbus::Error) -> String {
+    if matches!(
+        error,
+        zbus::Error::MethodError(name, _, _)
+            if matches!(
+                name.as_str(),
+                "org.freedesktop.DBus.Error.ServiceUnknown"
+                    | "org.freedesktop.DBus.Error.UnknownMethod"
+            )
+    ) {
+        log::debug!("{error}");
+        format!(
+            "{feature} on GNOME needs the LumineCapture GNOME Shell extension. If you just installed or updated the package, log out and back in, then run:\n  gnome-extensions enable lumine-capture@netflate.github.io"
+        )
+    } else {
+        format!("GNOME Shell extension call failed: {error}")
+    }
 }
 
 pub async fn windows(conn: &Connection) -> zbus::Result<Vec<Rect>> {

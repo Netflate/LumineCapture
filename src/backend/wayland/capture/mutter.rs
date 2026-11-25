@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use log::{debug, warn};
+use log::warn;
 use zbus::zvariant::{OwnedObjectPath, Value};
 use zbus::{Connection, proxy};
 
@@ -252,18 +252,9 @@ fn crop_pixmap(
 
 pub(crate) async fn capture_window() -> Result<crate::types::Capture, BoxErr> {
     let conn = Connection::session().await?;
-    let focused = gnome::focus_window(&conn).await.map_err(|e| {
-        if matches!(
-            &e,
-            zbus::Error::MethodError(name, _, _)
-                if name.as_str() == "org.freedesktop.DBus.Error.ServiceUnknown"
-        ) {
-            debug!("{e}");
-            "capturing the active window on GNOME needs the LumineCapture GNOME Shell extension. If you just installed the package, log out and back in, then run:\n  gnome-extensions enable lumine-capture@netflate.github.io".to_string()
-        } else {
-            format!("GNOME Shell extension call failed: {e}")
-        }
-    })?;
+    let focused = gnome::focus_window(&conn)
+        .await
+        .map_err(|e| gnome::extension_error("capturing the active window", &e))?;
     let frame = cast_window(&conn, focused.id).await?;
     let crop = frame.crop.ok_or("Mutter didn't report the window size")?;
     let (x, y, width, height, k) = window_rect(focused.frame, focused.buffer, crop)?;

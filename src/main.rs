@@ -46,7 +46,7 @@ Modes (without one, the editor opens):
                        scrolling screenshots
 
 Options:
-  -m, --monitor        Only the monitor under the pointer
+  -m, --monitor        Only the monitor under the pointer (on GNOME needs the extension)
   -d, --delay <SECONDS>
                        Take the shot this long after the launch, e.g. -d 3 or -d 0.5
   -t, --to <LETTERS>   What to do with the shot: c copy, p pin, s save, o write the PNG

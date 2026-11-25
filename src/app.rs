@@ -242,13 +242,16 @@ async fn start_capture(
     }
 
     let one = launch.one_monitor;
-    let targets: Vec<usize> = match one.then(|| overlay.active_output()) {
-        Some(Some(idx)) => vec![idx],
-        Some(None) => {
-            log::warn!("Can't tell which monitor is active, capturing all of them");
-            (0..all.len()).collect()
+    let targets: Vec<usize> = if one {
+        match init::active_output(&mut *overlay, &all).await {
+            Some(idx) => vec![idx],
+            None => {
+                log::warn!("Can't tell which monitor is active, capturing all of them");
+                (0..all.len()).collect()
+            }
         }
-        None => (0..all.len()).collect(),
+    } else {
+        (0..all.len()).collect()
     };
     let outputs: Vec<_> = targets.iter().map(|&i| all[i].clone()).collect();
     if one {

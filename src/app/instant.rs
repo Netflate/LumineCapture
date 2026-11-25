@@ -20,13 +20,16 @@ pub async fn full(conn: wayland_client::Connection, launch: Launch) -> Result {
     let capture = initialize_capture(&conn);
     delay::wait(launch.shot_at, &*capture, &mut prof).await?;
     let all = overlay.discovered_outputs().to_vec();
-    let outputs = match launch.one_monitor.then(|| overlay.active_output()) {
-        Some(Some(idx)) => vec![all[idx].clone()],
-        Some(None) => {
-            log::warn!("Can't tell which monitor is active, capturing all of them");
-            all
+    let outputs = if launch.one_monitor {
+        match init::active_output(&mut *overlay, &all).await {
+            Some(idx) => vec![all[idx].clone()],
+            None => {
+                log::warn!("Can't tell which monitor is active, capturing all of them");
+                all
+            }
         }
-        None => all,
+    } else {
+        all
     };
     if launch.one_monitor {
         prof.mark("active output probed");
