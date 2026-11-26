@@ -226,7 +226,7 @@ pub const MODELS: &[Model] = &[
     Model {
         id: "greek",
         name: "Greek",
-        note: "",
+        note: "Greek script",
         prep: Prep::NONE,
         recognizer: Asset {
             file: "el_pp-ocrv5_mobile_rec.onnx",
@@ -244,7 +244,7 @@ pub const MODELS: &[Model] = &[
     Model {
         id: "hebrew",
         name: "Hebrew",
-        note: "Community model, slower the the rest",
+        note: "Community model, slower than the rest",
         prep: Prep {
             stretch: Some(Stretch {
                 factor: 1.6,
