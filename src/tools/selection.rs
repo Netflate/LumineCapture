@@ -110,6 +110,11 @@ impl ToolBehavior for SelectionTool {
                 && let Some(hover) = state.selection.hover()
             {
                 state.selection.zone = Some(hover);
+                let pos = state.input.pointer.global;
+                state
+                    .input
+                    .clicks
+                    .register(ClickTarget::Selection, (pos.0 as f32, pos.1 as f32));
                 if let Some(old) = old_zone {
                     state.damage_rects.push(DamageZone::Global(old));
                 }
