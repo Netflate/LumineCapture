@@ -608,7 +608,7 @@ section!(Toasts {
 
 section!(Input {
     double_click_ms: u64 = 400,
-    double_click_distance: f32 = 6.0,
+    double_click_distance: f32 = 16.0,
     handle_hit_width: f32 = 20.0,
     corner_ratio: f32 = 0.3,
     corner_min: f32 = 8.0,
@@ -1148,7 +1148,7 @@ copied_lifetime = 1.4
 
 [input]
 double_click_ms = 400
-double_click_distance = 6.0
+double_click_distance = 16.0
 # how far from a selection or annotation edge it still grabs
 handle_hit_width = 20.0
 # size of the corner grab zones, ratio of the side, between corner_min and corner_max
