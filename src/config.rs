@@ -467,7 +467,7 @@ impl Magnifier {
 }
 
 section!(Selection {
-    remember: Remember = Remember::Hint,
+    remember: Remember = Remember::Off,
     dim: Rgba = rgb(0, 0, 0).with_alpha(140),
     scroll_dim: Rgba = rgb(0, 0, 0).with_alpha(32),
     border: ThemeColor = ThemeColor::default(),
@@ -480,8 +480,8 @@ section!(Selection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Remember {
-    Never,
     #[default]
+    Off,
     Hint,
     Always,
 }
@@ -490,12 +490,12 @@ impl<'de> Deserialize<'de> for Remember {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = String::deserialize(deserializer)?;
         match value.as_str() {
-            "never" => Ok(Self::Never),
+            "off" => Ok(Self::Off),
             "hint" => Ok(Self::Hint),
             "always" => Ok(Self::Always),
             _ => {
-                warn!("config: unknown selection.remember value {value:?}, using hint");
-                Ok(Self::Hint)
+                warn!("config: unknown selection.remember value {value:?}, using off");
+                Ok(Self::Off)
             }
         }
     }
@@ -1033,8 +1033,8 @@ crosshair = "#9399B250"
 
 # The captured region on the screen.
 [selection]
-# reuse the last region when the monitor layout matches: never, hint, always
-remember = "hint"
+# the last region when the monitor layout matches: off (only L takes it), hint, always
+remember = "off"
 # over everything outside the selection
 dim = "#0000008c"
 # outside the region while a scrolling capture runs, over the live screen

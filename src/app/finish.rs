@@ -50,7 +50,6 @@ fn remember_selection(state: &EditorState) {
     if super::remembers(state.mode)
         && state.sheet.is_none()
         && state.scroll.is_none()
-        && crate::config::get().selection.remember != crate::config::Remember::Never
         && let Some(zone) = state.selection.zone
     {
         crate::editor::selection_saved::save(zone, &state.placements);

@@ -127,21 +127,12 @@ async fn make_screenshot(
     editor_state.output = launch.output.clone();
     editor_state.mode = launch.mode;
     if remembers(launch.mode) {
-        match crate::config::get().selection.remember {
-            crate::config::Remember::Never => {}
-            crate::config::Remember::Always => {
-                editor_state.selection.hint = crate::editor::selection_saved::load(
-                    &editor_state.placements,
-                    editor_state.workspace(),
-                );
-                editor_state.selection.zone = editor_state.selection.hint;
-            }
-            crate::config::Remember::Hint => {
-                editor_state.selection.hint = crate::editor::selection_saved::load(
-                    &editor_state.placements,
-                    editor_state.workspace(),
-                )
-            }
+        editor_state.selection.hint = crate::editor::selection_saved::load(
+            &editor_state.placements,
+            editor_state.workspace(),
+        );
+        if crate::config::get().selection.remember == crate::config::Remember::Always {
+            editor_state.selection.zone = editor_state.selection.hint;
         }
     }
     if editor_state.region() {
