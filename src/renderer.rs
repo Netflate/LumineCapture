@@ -597,11 +597,6 @@ fn draw_selection_hint(p: &mut Painter, sel: &Rect, dirty: Option<&Rect>) {
         sel.bottom() + half,
     )
     .unwrap_or(*sel);
-    if let Some(dirty) = dirty
-        && outer.intersect(dirty).is_none()
-    {
-        return;
-    }
     if let Some(path) = rounded_rect_path(&outer, cfg.border_radius, true, true, true, true) {
         let stroke = Stroke {
             width: cfg.border_width,
@@ -610,21 +605,33 @@ fn draw_selection_hint(p: &mut Painter, sel: &Rect, dirty: Option<&Rect>) {
         };
         let border = cfg.border.get();
         let color = border.with_alpha(border.alpha() / 2);
-        if let Some(dirty) = dirty {
-            let (cw, ch) = (p.canvas().width(), p.canvas().height());
-            if let Some((x, y, w, h)) =
-                scale_rect(dirty, p.scale()).and_then(|r| rect_bounds(&r, cw, ch))
-                && let Some(mut tmp) = Pixmap::new(w, h)
-            {
-                let origin = (x as f32 / p.scale(), y as f32 / p.scale());
-                p.sub(&mut tmp)
-                    .with_origin(origin)
-                    .stroke_path(&path, color, &stroke);
-                p.draw_pixmap(x as i32, y as i32, &tmp);
-            }
-        } else {
-            p.stroke_path(&path, color, &stroke);
+        draw_clipped_to_dirty(p, dirty, &outer, |p| p.stroke_path(&path, color, &stroke));
+    }
+}
+
+fn draw_clipped_to_dirty(
+    p: &mut Painter,
+    dirty: Option<&Rect>,
+    bounds: &Rect,
+    paint: impl FnOnce(&mut Painter),
+) {
+    let Some(dirty) = dirty else {
+        paint(p);
+        return;
+    };
+    if bounds.intersect(dirty).is_none() {
+        return;
+    }
+    let (cw, ch) = (p.canvas().width(), p.canvas().height());
+    if let Some((x, y, w, h)) = scale_rect(dirty, p.scale()).and_then(|r| rect_bounds(&r, cw, ch))
+        && let Some(mut tmp) = Pixmap::new(w, h)
+    {
+        let origin = (x as f32 / p.scale(), y as f32 / p.scale());
+        {
+            let mut sub = p.sub(&mut tmp).with_origin(origin);
+            paint(&mut sub);
         }
+        p.draw_pixmap(x as i32, y as i32, &tmp);
     }
 }
 
