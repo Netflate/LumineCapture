@@ -49,6 +49,19 @@ impl EditorState {
         {
             dirty = union_rect(dirty, Some(r));
         }
+        for sel in [self.selection.zone, self.selection.prev_zone]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(label) = crate::ui::size_label::for_selection(self, sel)
+                && let Some(label) =
+                    crate::ui::size_label::on_monitor(&label, &self.placements[monitor_idx])
+                && let Some(bounds) = self.placements[monitor_idx].rect()
+                && let Some(slot) = label.slot.intersect(&bounds)
+            {
+                dirty = union_rect(dirty, Some(slot));
+            }
+        }
         dirty
     }
 

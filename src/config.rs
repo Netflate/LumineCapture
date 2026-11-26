@@ -132,6 +132,8 @@ impl Config {
         magnifier.label_text.or(t.foreground);
 
         self.selection.border.or(t.foreground);
+        self.selection.label_background.or(t.background);
+        self.selection.label_text.or(t.foreground);
         self.annotations.handles.color.or(t.foreground);
         self.annotations.text.selected_text.or(t.foreground);
 
@@ -468,6 +470,9 @@ impl Magnifier {
 
 section!(Selection {
     remember: Remember = Remember::Off,
+    size_label: bool = true,
+    label_background: ThemeColor = ThemeColor::default(),
+    label_text: ThemeColor = ThemeColor::default(),
     dim: Rgba = rgb(0, 0, 0).with_alpha(140),
     scroll_dim: Rgba = rgb(0, 0, 0).with_alpha(32),
     border: ThemeColor = ThemeColor::default(),
@@ -1035,6 +1040,10 @@ crosshair = "#9399B250"
 [selection]
 # the last region when the monitor layout matches: off (only L takes it), hint, always
 remember = "off"
+# show the captured pixel dimensions next to the selection
+size_label = true
+# label_background = "#1E1E2EFA" # theme.background
+# label_text = "#CDD6F4"        # theme.foreground
 # over everything outside the selection
 dim = "#0000008c"
 # outside the region while a scrolling capture runs, over the live screen

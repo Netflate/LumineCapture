@@ -234,7 +234,20 @@ fn nudge_selection(
 }
 
 fn toggle_ui(editor_state: &mut EditorState, dirty_mask: &mut u32) {
+    let before = editor_state
+        .selection
+        .zone
+        .and_then(|sel| crate::ui::size_label::for_selection(editor_state, sel));
     editor_state.ui_hidden = !editor_state.ui_hidden;
+    let after = editor_state
+        .selection
+        .zone
+        .and_then(|sel| crate::ui::size_label::for_selection(editor_state, sel));
+    if let Some(label) = before.or(after) {
+        editor_state
+            .damage_rects
+            .push(DamageZone::Global(label.slot));
+    }
     if editor_state.ui_hidden {
         editor_state.settings_panel.selected = None;
         close_color_popover(editor_state, dirty_mask);

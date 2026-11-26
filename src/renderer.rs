@@ -49,6 +49,7 @@ pub struct RenderRequest<'a> {
     pub selection_hovered: bool,
     pub selection_hint: Option<&'a Rect>,
     pub prev_selection: Option<&'a Rect>,
+    pub size_label: Option<crate::ui::size_label::SizeLabel>,
     pub dirty_rect: Option<&'a Rect>,
     pub selection_edges: Option<&'a SelectionEdges>,
     pub selection_dirty: bool,
@@ -117,6 +118,18 @@ pub fn capture_scale(
         .map(|(_, c)| c.scale)
         .fold(0.0_f32, f32::max);
     if max > 0.0 { max } else { 1.0 }
+}
+
+pub fn output_size(
+    captures: &[crate::types::Capture],
+    placements: &[crate::types::Placement],
+    region: Rect,
+) -> Option<(u32, u32)> {
+    let rounded = region.round_out()?;
+    let scale = capture_scale(captures, placements, region);
+    let width = (rounded.width() as f32 * scale).round() as u32;
+    let height = (rounded.height() as f32 * scale).round() as u32;
+    (width > 0 && height > 0).then_some((width, height))
 }
 
 pub fn composite(
@@ -310,6 +323,14 @@ pub fn render_frame(req: &mut RenderRequest) {
             req.selection_edges,
             req.selection_hovered,
         );
+    }
+    if let Some(label) = req.size_label.as_ref() {
+        let mut p = Painter::new(req.canvas)
+            .with_text(req.text.font_system, req.text.swash_cache)
+            .with_scale(s);
+        draw_clipped_to_dirty(&mut p, dirty_rect, &label.slot, |p| {
+            crate::ui::size_label::draw(p, label);
+        });
     }
     if req.selection.is_none()
         && let Some(hint) = req.selection_hint
@@ -992,6 +1013,35 @@ mod tests {
             let (l, t, r, bt) = b.unwrap_or((x, y, x, y));
             Some((l.min(x), t.min(y), r.max(x), bt.max(y)))
         })
+    }
+
+    #[test]
+    fn output_size_matches_composite_for_fractional_scales() {
+        let selection = Rect::from_ltrb(0.3, 1.4, 20.7, 11.1).unwrap();
+        let area = selection.round_out().unwrap();
+        let region = Rect::from_xywh(
+            area.x() as f32,
+            area.y() as f32,
+            area.width() as f32,
+            area.height() as f32,
+        )
+        .unwrap();
+        for scale in [1.25, 1.5] {
+            let captures = vec![crate::types::Capture {
+                pixmap: Pixmap::new(100, 100).unwrap(),
+                scale,
+            }];
+            let placements = vec![crate::types::Placement {
+                position: (0, 0),
+                size: (100, 100),
+                scale,
+            }];
+            let expected = composite(&captures, &placements, region, None).unwrap().0;
+            assert_eq!(
+                output_size(&captures, &placements, selection),
+                Some((expected.width(), expected.height()))
+            );
+        }
     }
 
     #[test]

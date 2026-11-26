@@ -6,6 +6,7 @@ pub mod magnifier;
 pub mod model_popover;
 pub mod panel;
 pub mod settings_panel;
+pub mod size_label;
 pub mod text_field;
 pub mod toast;
 pub mod toolbar;

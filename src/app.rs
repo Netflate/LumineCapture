@@ -871,6 +871,11 @@ fn render_monitor(
     });
     let (local_sel, prev_local, mut edges) =
         selection_render_info(editor_state, i, &zone, dimmed_for);
+    let size_label = editor_state
+        .selection
+        .zone
+        .and_then(|sel| crate::ui::size_label::for_selection(editor_state, sel))
+        .and_then(|label| crate::ui::size_label::on_monitor(&label, &editor_state.placements[i]));
     let mut selection_dirty = *dimmed_for != zone;
     *dimmed_for = zone;
     // Picture moved under the dim layer, which moves with it whole
@@ -937,6 +942,7 @@ fn render_monitor(
         selection_hovered,
         selection_hint: local_hint.as_ref(),
         prev_selection: prev_local.as_ref(),
+        size_label,
         dirty_rect: dirty_rect.as_ref(),
         selection_dirty,
         selection_edges: edges.as_ref(),
