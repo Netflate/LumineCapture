@@ -830,6 +830,26 @@ caret_width = 1.5
 # height of the caret and the text selection in input fields, ratio of the field height
 field_text_height = 0.75
 
+# Capture region on the screen.
+[selection]
+# remembers last selected region
+# off (only via L), hint, always
+remember = "off"
+# show the captured pixel dimensions next to the selection
+size_label = true
+# label_background = "#1E1E2EFA" # theme.background
+# label_text = "#CDD6F4"        # theme.foreground
+# over everything outside the selection
+dim = "#0000008c"
+# outside the region while a scrolling capture runs, over the live screen
+scroll_dim = "#00000020"
+border_width = 2.0
+border_radius = 8.0
+# arrow keys move and resize it by nudge_fast, with Shift by nudge
+nudge = 1.0
+nudge_fast = 15.0
+# border = "#CDD6F4"            # theme.foreground
+
 [keys]
 accept = "Return"
 copy = "Ctrl+C"
@@ -881,15 +901,98 @@ resize_right_fast = "Alt+Right"
 resize_up_fast = "Alt+Up"
 resize_down_fast = "Alt+Down"
 
+[magnifier]
+zoom = 10.0
+# pixels across, must be odd
+cells = 21
+# distance from the pointer
+offset = 24.0
+outline_width = 2.0
+grid_width = 1.0
+label_height = 26.0
+label_gap = 6.0
+swatch_size = 14.0
+swatch_gap = 8.0
+swatch_radius = 3.0
+grid = "#CDD6F428"
+crosshair = "#9399B250"
+# outline = "#CDD6F4"           # theme.foreground
+# label_background = "#1E1E2EFA" # theme.background
+# label_text = "#CDD6F4"        # theme.foreground
+
+[color_picker]
+max_recent = 6
+# fills the recent colors until there is a history
+palette = ["#000000", "#FFFFFF", "#F38BA8", "#FAB387", "#F9E2AF", "#A6E3A1"]
+# Doesn't implement recent colors, i suppose outlines needs a fixed set of most used colors
+outline_palette = ["#000000", "#FFFFFF", "#F38BA8", "#F9E2AF", "#89B4FA", "#A6E3A1"]
+padding = 15.0
+sv_size = 170.0
+sv_radius = 10.0
+hue_gap = 12.0
+hue_width = 17.0
+hue_radius = 5.0
+marker_radius = 10.0
+marker_stroke = 2.0
+marker_outline = 0.1
+border_width = 2.0
+label_gap = 10.0
+label_height = 14.0
+label_font_size = 13.0
+swatch_row_gap = 6.0
+swatch_size = 22.0
+swatch_gap = 8.0
+swatch_hover_grow = 3.0
+eyedropper_icon_size = 13.0
+row_gap = 10.0
+field_height = 24.0
+field_gap = 6.0
+field_radius = 4.0
+field_text_inset = 6.0
+hex_label_width = 28.0
+rgba_label_width = 14.0
+marker_outline_color = "#000000A0"
+# background = "#1E1E2EFA"      # theme.background
+# text = "#CDD6F4"              # theme.foreground
+# label = "#A6ADC8"             # theme.muted
+# marker = "#CDD6F4"            # theme.foreground
+
+[toasts]
+# seconds
+lifetime = 4.0
+short_lifetime = 3.0
+copied_lifetime = 1.4
+height = 38.0
+padding = 18.0
+margin = 8.0
+# background = "#1E1E2EFA"      # theme.background
+# text = "#CDD6F4"              # theme.foreground
+
+[animation]
+# multiplies every animation below; 0.1 at least
+speed = 1.0
+# one animation tick (100fps)
+frame_ms = 10
+# opacity per second
+popover_fade = 8.0
+toolbar_fade = 5.0
+# share of the remaining distance per second
+toolbar_slide = 12.0
+# the toolbar never slides in from further than this
+toolbar_slide_distance = 340.0
+# seconds
+toast_fade_in = 0.18
+toast_fade_out = 0.14
+
 [toolbar]
+# highlight pin, copy, and save icons when their finishing action is pre-set (general.to, -t)
+# (icon_to color)
+highlight_to = false
 button_size = 35.0
 button_gap = 4.0
 separator_slot = 20.0
 # height of the hover and selected fill, ratio of the toolbar height
 highlight_height = 0.8
-# highlight pin, copy, and save icons when their finishing action is pre-set (general.to, -t)
-# (icon_to color)
-highlight_to = false
 # background = "#1E1E2EFA"      # theme.background
 # icon = "#CDD6F4"              # theme.foreground
 # icon_hovered = "#1E1E2E"      # theme.on_accent
@@ -898,6 +1001,66 @@ highlight_to = false
 # button_hovered = "#B4BEFE"    # theme.hover
 # button_selected = "#CBA6F7"   # theme.accent
 # separator = "#CDD6F4"         # theme.foreground
+
+[ocr]
+# on-demand  build the engine when OCR is used, inside this process
+# at-launch  build it at every launch, inside this process
+# daemon     keep a ready engine in a background process, reused by later launches
+mode = "on-demand"
+# only the daemon uses this: auto | cpu | gpu
+device = "auto"
+# seconds the daemon may sit unused before it exits, 0 keeps it forever
+daemon_idle_secs = 900
+# how far from a line the pointer still selects it
+hit_slack = 3.0
+vertical_slack = 10.0
+# a smaller drag counts as a click, not a new region
+min_region = 16.0
+# handle visually identical Cyrillic/Greek letters in Latin words
+# not sure why would it be disabled, aside from testing of course
+lookalikes = true
+
+# What a new annotation starts with. The last used values are remembered in
+# ~/.local/state/LumineCapture/tools.toml and overrides these.
+[tools]
+color = "#FFFFFF"
+fill = false
+
+[tools.stroke]
+width = 12.0
+min = 1.0
+step = 1.0
+
+[tools.font]
+size = 32.0
+min = 8.0
+step = 1.0
+bold = true
+italic = false
+outline = false
+outline_color = "#000000"
+
+[tools.redact]
+# percent, 1% is a pixel of blur radius or of a pixelated cell
+strength = 20.0
+step = 5.0
+pixelate = false
+
+[tools.pen]
+# 0 draws the raw pointer path, closer to 1 is smoother (and lags more)
+smoothing = 0.7
+min_distance = 1.0
+
+[tools.highlighter]
+# 0 draws the raw pointer path, closer to 1 is smoother (and lags more)
+smoothing = 0.7
+min_distance = 1.0
+# multiplied by the color's own alpha
+opacity = 0.4
+
+# ---------------------------------------------------------------------------------------------
+# Everything below is for tinkering: layout, sizes and internals. Changing it can make the app
+# look or behave broken.
 
 # icon size of every toolbar button
 [toolbar.icons]
@@ -960,43 +1123,6 @@ checkmark_width = 2.0
 # icon_active = "#CBA6F7"       # theme.accent
 # separator = "#CDD6F4"         # theme.foreground
 
-[color_picker]
-max_recent = 6
-# fills the recent colors until there is a history
-palette = ["#000000", "#FFFFFF", "#F38BA8", "#FAB387", "#F9E2AF", "#A6E3A1"]
-# Doesn't implement recent colors, i suppose outlines needs a fixed set of most used colors
-outline_palette = ["#000000", "#FFFFFF", "#F38BA8", "#F9E2AF", "#89B4FA", "#A6E3A1"]
-padding = 15.0
-sv_size = 170.0
-sv_radius = 10.0
-hue_gap = 12.0
-hue_width = 17.0
-hue_radius = 5.0
-marker_radius = 10.0
-marker_stroke = 2.0
-marker_outline = 0.1
-border_width = 2.0
-label_gap = 10.0
-label_height = 14.0
-label_font_size = 13.0
-swatch_row_gap = 6.0
-swatch_size = 22.0
-swatch_gap = 8.0
-swatch_hover_grow = 3.0
-eyedropper_icon_size = 13.0
-row_gap = 10.0
-field_height = 24.0
-field_gap = 6.0
-field_radius = 4.0
-field_text_inset = 6.0
-hex_label_width = 28.0
-rgba_label_width = 14.0
-marker_outline_color = "#000000A0"
-# background = "#1E1E2EFA"      # theme.background
-# text = "#CDD6F4"              # theme.foreground
-# label = "#A6ADC8"             # theme.muted
-# marker = "#CDD6F4"            # theme.foreground
-
 # The OCR language list.
 [model_picker]
 width = 320.0
@@ -1016,44 +1142,6 @@ status_width = 62.0
 button_size = 26.0
 icon_size = 14.0
 # background = "#1E1E2EFA"      # theme.background
-
-[magnifier]
-zoom = 10.0
-# pixels across, must be odd
-cells = 21
-# distance from the pointer
-offset = 24.0
-outline_width = 2.0
-grid_width = 1.0
-label_height = 26.0
-label_gap = 6.0
-swatch_size = 14.0
-swatch_gap = 8.0
-swatch_radius = 3.0
-grid = "#CDD6F428"
-crosshair = "#9399B250"
-# outline = "#CDD6F4"           # theme.foreground
-# label_background = "#1E1E2EFA" # theme.background
-# label_text = "#CDD6F4"        # theme.foreground
-
-# The captured region on the screen.
-[selection]
-# the last region when the monitor layout matches: off (only L takes it), hint, always
-remember = "off"
-# show the captured pixel dimensions next to the selection
-size_label = true
-# label_background = "#1E1E2EFA" # theme.background
-# label_text = "#CDD6F4"        # theme.foreground
-# over everything outside the selection
-dim = "#0000008c"
-# outside the region while a scrolling capture runs, over the live screen
-scroll_dim = "#00000020"
-border_width = 2.0
-border_radius = 8.0
-# arrow keys move and resize it by nudge_fast, with Shift by nudge
-nudge = 1.0
-nudge_fast = 15.0
-# border = "#CDD6F4"            # theme.foreground
 
 [annotations.shadow]
 color = "#11111B82"
@@ -1106,55 +1194,6 @@ resize_min = 6.0
 outline_width = 0.04
 # selected_text = "#CDD6F4"     # theme.foreground
 
-# What a new annotation starts with. The last used values are remembered in
-# ~/.local/state/LumineCapture/tools.toml and overrides these.
-[tools]
-color = "#FFFFFF"
-fill = false
-
-[tools.stroke]
-width = 12.0
-min = 1.0
-step = 1.0
-
-[tools.font]
-size = 32.0
-min = 8.0
-step = 1.0
-bold = true
-italic = false
-outline = false
-outline_color = "#000000"
-
-[tools.redact]
-# percent, 1% is a pixel of blur radius or of a pixelated cell
-strength = 20.0
-step = 5.0
-pixelate = false
-
-[tools.pen]
-# 0 draws the raw pointer path, closer to 1 is smoother (and lags more)
-smoothing = 0.7
-min_distance = 1.0
-
-[tools.highlighter]
-# 0 draws the raw pointer path, closer to 1 is smoother (and lags more)
-smoothing = 0.7
-min_distance = 1.0
-# multiplied by the color's own alpha
-opacity = 0.4
-
-[toasts]
-height = 38.0
-padding = 18.0
-margin = 8.0
-# seconds
-lifetime = 4.0
-short_lifetime = 3.0
-copied_lifetime = 1.4
-# background = "#1E1E2EFA"      # theme.background
-# text = "#CDD6F4"              # theme.foreground
-
 [input]
 double_click_ms = 400
 double_click_distance = 16.0
@@ -1173,40 +1212,6 @@ hold_fast_after = 8
 hold_fast_repeat_ms = 40
 # when using Shift on few tools, it snaps to horizontal or venrtical line within this many degrees
 snap_angle = 3.0
-
-[animation]
-# multiplies every animation below; 0.1 at least
-speed = 1.0
-# one animation tick (100fps)
-frame_ms = 10
-# opacity per second
-popover_fade = 8.0
-toolbar_fade = 5.0
-# share of the remaining distance per second
-toolbar_slide = 12.0
-# the toolbar never slides in from further than this
-toolbar_slide_distance = 340.0
-# seconds
-toast_fade_in = 0.18
-toast_fade_out = 0.14
-
-[ocr]
-# on-demand  build the engine when OCR is used, inside this process
-# at-launch  build it at every launch, inside this process
-# daemon     keep a ready engine in a background process, reused by later launches
-mode = "on-demand"
-# only the daemon uses this: auto | cpu | gpu
-device = "auto"
-# seconds the daemon may sit unused before it exits, 0 keeps it forever
-daemon_idle_secs = 900
-# how far from a line the pointer still selects it
-hit_slack = 3.0
-vertical_slack = 10.0
-# a smaller drag counts as a click, not a new region
-min_region = 16.0
-# handle visually identical Cyrillic/Greek letters in Latin words
-# not sure why would it be disabled, aside from testing of course
-lookalikes = true
 
 [ocr.look]
 region_shade = "#11111B60"
