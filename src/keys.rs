@@ -120,7 +120,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Left,
             fast: false,
         },
-        &["Left"],
+        &["Shift+Left"],
     ),
     (
         "move_right",
@@ -128,7 +128,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Right,
             fast: false,
         },
-        &["Right"],
+        &["Shift+Right"],
     ),
     (
         "move_up",
@@ -136,7 +136,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Up,
             fast: false,
         },
-        &["Up"],
+        &["Shift+Up"],
     ),
     (
         "move_down",
@@ -144,7 +144,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Down,
             fast: false,
         },
-        &["Down"],
+        &["Shift+Down"],
     ),
     (
         "move_left_fast",
@@ -152,7 +152,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Left,
             fast: true,
         },
-        &["Shift+Left"],
+        &["Left"],
     ),
     (
         "move_right_fast",
@@ -160,7 +160,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Right,
             fast: true,
         },
-        &["Shift+Right"],
+        &["Right"],
     ),
     (
         "move_up_fast",
@@ -168,7 +168,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Up,
             fast: true,
         },
-        &["Shift+Up"],
+        &["Up"],
     ),
     (
         "move_down_fast",
@@ -176,7 +176,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Down,
             fast: true,
         },
-        &["Shift+Down"],
+        &["Down"],
     ),
     (
         "resize_left",
@@ -184,7 +184,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Left,
             fast: false,
         },
-        &["Alt+Left"],
+        &["Alt+Shift+Left"],
     ),
     (
         "resize_right",
@@ -192,7 +192,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Right,
             fast: false,
         },
-        &["Alt+Right"],
+        &["Alt+Shift+Right"],
     ),
     (
         "resize_up",
@@ -200,7 +200,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Up,
             fast: false,
         },
-        &["Alt+Up"],
+        &["Alt+Shift+Up"],
     ),
     (
         "resize_down",
@@ -208,7 +208,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Down,
             fast: false,
         },
-        &["Alt+Down"],
+        &["Alt+Shift+Down"],
     ),
     (
         "resize_left_fast",
@@ -216,7 +216,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Left,
             fast: true,
         },
-        &["Alt+Shift+Left"],
+        &["Alt+Left"],
     ),
     (
         "resize_right_fast",
@@ -224,7 +224,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Right,
             fast: true,
         },
-        &["Alt+Shift+Right"],
+        &["Alt+Right"],
     ),
     (
         "resize_up_fast",
@@ -232,7 +232,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Up,
             fast: true,
         },
-        &["Alt+Shift+Up"],
+        &["Alt+Up"],
     ),
     (
         "resize_down_fast",
@@ -240,7 +240,7 @@ pub const ACTIONS: &[(&str, Action, &[&str])] = &[
             dir: Dir::Down,
             fast: true,
         },
-        &["Alt+Shift+Down"],
+        &["Alt+Down"],
     ),
 ];
 

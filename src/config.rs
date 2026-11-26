@@ -474,7 +474,7 @@ section!(Selection {
     border_width: f32 = 2.0,
     border_radius: f32 = 8.0,
     nudge: f32 = 1.0,
-    nudge_fast: f32 = 10.0,
+    nudge_fast: f32 = 15.0,
 });
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
@@ -859,22 +859,22 @@ tool_rectangle = "R"
 tool_circle = "C"
 tool_numerated_arrow = "N"
 tool_redact = "X"
-move_left = "Left"
-move_right = "Right"
-move_up = "Up"
-move_down = "Down"
-move_left_fast = "Shift+Left"
-move_right_fast = "Shift+Right"
-move_up_fast = "Shift+Up"
-move_down_fast = "Shift+Down"
-resize_left = "Alt+Left"
-resize_right = "Alt+Right"
-resize_up = "Alt+Up"
-resize_down = "Alt+Down"
-resize_left_fast = "Alt+Shift+Left"
-resize_right_fast = "Alt+Shift+Right"
-resize_up_fast = "Alt+Shift+Up"
-resize_down_fast = "Alt+Shift+Down"
+move_left = "Shift+Left"
+move_right = "Shift+Right"
+move_up = "Shift+Up"
+move_down = "Shift+Down"
+move_left_fast = "Left"
+move_right_fast = "Right"
+move_up_fast = "Up"
+move_down_fast = "Down"
+resize_left = "Alt+Shift+Left"
+resize_right = "Alt+Shift+Right"
+resize_up = "Alt+Shift+Up"
+resize_down = "Alt+Shift+Down"
+resize_left_fast = "Alt+Left"
+resize_right_fast = "Alt+Right"
+resize_up_fast = "Alt+Up"
+resize_down_fast = "Alt+Down"
 
 [toolbar]
 button_size = 35.0
@@ -1041,9 +1041,9 @@ dim = "#0000008c"
 scroll_dim = "#00000020"
 border_width = 2.0
 border_radius = 8.0
-# arrow keys move and resize it by this much, Shift by the fast one
+# arrow keys move and resize it by nudge_fast, with Shift by nudge
 nudge = 1.0
-nudge_fast = 10.0
+nudge_fast = 15.0
 # border = "#CDD6F4"            # theme.foreground
 
 [annotations.shadow]
