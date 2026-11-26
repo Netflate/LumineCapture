@@ -39,6 +39,71 @@ pub fn compute(frame: &Image) -> Result<Signature, ImageError> {
     Ok(result)
 }
 
+const LAYOUT_EDGE: f32 = 12.0;
+const LAYOUT_ROW_EDGES: usize = 8;
+const LAYOUT_CONTENT_ROWS: usize = 24;
+const LAYOUT_TRANSITIONS: usize = 16;
+const LAYOUT_WINDOW: i32 = 24;
+
+fn luma(pixel: u32) -> f32 {
+    0.299 * ((pixel >> 16) & 255) as f32
+        + 0.587 * ((pixel >> 8) & 255) as f32
+        + 0.114 * (pixel & 255) as f32
+}
+
+fn layout_content(row: &[u32]) -> bool {
+    row.windows(2)
+        .filter(|pair| (luma(pair[1]) - luma(pair[0])).abs() > LAYOUT_EDGE)
+        .take(LAYOUT_ROW_EDGES)
+        .count()
+        == LAYOUT_ROW_EDGES
+}
+
+pub(crate) fn same_layout(seed: &Image, frame: &Image) -> bool {
+    if seed.width() != frame.width() || seed.height() != frame.height() {
+        return false;
+    }
+    let rows = |image: &Image| -> Vec<bool> {
+        (0..image.height())
+            .map(|y| layout_content(image.row(y)))
+            .collect()
+    };
+    let (before, after) = (rows(seed), rows(frame));
+    let transitions = |rows: &[bool]| rows.windows(2).filter(|pair| pair[0] != pair[1]).count();
+    if transitions(&before) < LAYOUT_TRANSITIONS || transitions(&after) < LAYOUT_TRANSITIONS {
+        return false;
+    }
+    let height = seed.height();
+    let mut zero = (0, 0);
+    let mut best_other = 0.0_f32;
+    for offset in -LAYOUT_WINDOW..=LAYOUT_WINDOW {
+        let start = (-offset).max(0);
+        let end = height.min(height - offset);
+        let (mut compared, mut mismatched) = (0, 0);
+        for y in start..end {
+            let first = before[(y + offset) as usize];
+            let second = after[y as usize];
+            if first || second {
+                compared += 1;
+                mismatched += usize::from(first != second);
+            }
+        }
+        if compared < LAYOUT_CONTENT_ROWS {
+            continue;
+        }
+        if offset == 0 {
+            zero = (compared, mismatched);
+        } else {
+            best_other = best_other.max(1.0 - mismatched as f32 / compared as f32);
+        }
+    }
+    if zero.0 < LAYOUT_CONTENT_ROWS {
+        return false;
+    }
+    let agreement = 1.0 - zero.1 as f32 / zero.0 as f32;
+    agreement >= 0.85 && agreement - best_other >= 0.06
+}
+
 /// points of a row that make its signature, so one row can be redone alone.
 pub(crate) struct Sampler {
     bands: [(i32, i32, f32); BAND_COUNT],
@@ -66,9 +131,7 @@ impl Sampler {
             for i in 0..count {
                 let x = ((start as f32 + i as f32 * step).round() as i32).clamp(0, self.width - 1);
                 let pixel = row[x as usize];
-                sum += 0.299 * ((pixel >> 16) & 255) as f32
-                    + 0.587 * ((pixel >> 8) & 255) as f32
-                    + 0.114 * (pixel & 255) as f32;
+                sum += luma(pixel);
             }
             sum / count as f32
         })

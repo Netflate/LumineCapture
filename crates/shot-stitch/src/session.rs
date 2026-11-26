@@ -159,6 +159,7 @@ impl Stitcher {
         self.fixed.reset();
         self.motion = MotionMask::default();
         self.anchor = 0;
+        self.last_offset = 0;
         self.best_bottom_trim = 0;
         self.best_top_trim = 0;
         self.pending_edge = Edge::None;

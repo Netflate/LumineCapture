@@ -1,7 +1,9 @@
 use crate::comparison::{Skip, frame_diff};
 use crate::fixed_regions::Observation;
 use crate::overlay::{self, Bands, Mask};
-use crate::profile::{BAND_COUNT, Sampler, Signature, compute, exact_rows, moving_columns};
+use crate::profile::{
+    BAND_COUNT, Sampler, Signature, compute, exact_rows, moving_columns, same_layout,
+};
 use crate::session::Stitcher;
 use crate::types::{LineMatch, NO_MATCH, overhang};
 use crate::{Axis, Edge, Status, StitchResult};
@@ -382,6 +384,19 @@ impl Stitcher {
             self.known_diff(&cols, predicted, (top, bottom)).0 > self.config.accept_diff
         };
         if confidence > self.config.accept_diff || disagrees {
+            if self.stats.frame_count == 1
+                && self
+                    .last_frame
+                    .as_ref()
+                    .is_some_and(|seed| same_layout(seed, &frame))
+            {
+                self.initialize(frame, cols)?;
+                return Ok(StitchResult {
+                    status: Status::NoProgress,
+                    frame_length: height,
+                    ..StitchResult::default()
+                });
+            }
             if let Some(recovered) = near_edge
                 .then(|| self.recover(&frame, &cols, predicted))
                 .flatten()
