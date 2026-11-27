@@ -475,6 +475,7 @@ section!(Selection {
     label_text: ThemeColor = ThemeColor::default(),
     dim: Rgba = rgb(0, 0, 0).with_alpha(140),
     scroll_dim: Rgba = rgb(0, 0, 0).with_alpha(32),
+    hover_dim: Rgba = rgb(0, 0, 0).with_alpha(80),
     border: ThemeColor = ThemeColor::default(),
     border_width: f32 = 2.0,
     border_radius: f32 = 8.0,
@@ -843,6 +844,8 @@ size_label = true
 dim = "#0000008c"
 # outside the region while a scrolling capture runs, over the live screen
 scroll_dim = "#00000020"
+# inside proposed region under the pointer before anything is selected
+hover_dim = "#00000050"
 border_width = 2.0
 border_radius = 8.0
 # arrow keys move and resize it by nudge_fast, with Shift by nudge

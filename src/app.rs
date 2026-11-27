@@ -448,6 +448,7 @@ async fn run_overlay(
         overlay.set_ime(crate::tools::text::ime::sync(editor_state, &mut dirty_mask));
         tick_panels(editor_state, &mut dirty_mask);
         sync_hint(editor_state, &mut dirty_mask);
+        pick::update(editor_state, &mut dirty_mask);
 
         let annotations_hidden = editor_state.selected_tool == Tool::Ocr;
         if annotations_hidden != annotations_were_hidden {
@@ -496,20 +497,15 @@ fn poll_timeout(editor_state: &EditorState) -> Option<Duration> {
 }
 
 fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
-    let mut windows_changed = false;
     if let Some(analysis) = &mut editor_state.analysis {
         if let Some(crate::analysis::Found::Windows { rects, known }) = analysis.poll() {
             editor_state.windows = rects;
             editor_state.windows_known = known;
-            windows_changed = true;
             log::debug!("analysis found {} windows", editor_state.windows.len());
         }
         if !analysis.busy() {
             editor_state.analysis = None;
         }
-    }
-    if windows_changed {
-        pick::update(editor_state, dirty_mask);
     }
     if let Some(fonts) = editor_state.text.system_fonts.take_if(|f| f.is_finished())
         && let Ok(db) = fonts.join()
@@ -1038,7 +1034,6 @@ fn sync_hint(editor_state: &mut EditorState, dirty_mask: &mut u32) {
     pick::damage(editor_state, editor_state.selection.prev_hint_shown, shown);
     editor_state.selection.prev_hint_shown = shown;
     apply_damage_rects(editor_state, dirty_mask);
-    pick::update(editor_state, dirty_mask);
 }
 
 // ************************* //

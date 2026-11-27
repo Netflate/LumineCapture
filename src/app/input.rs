@@ -73,7 +73,6 @@ pub fn handle_pointer_move(
     if !super::scroll::blocks_tool(editor_state) {
         dispatch_move(editor_state.selected_tool, editor_state, global, dirty_mask);
     }
-    super::pick::update(editor_state, dirty_mask);
     update_toolbar(editor_state, dirty_mask);
     if editor_state.settings_panel.visible {
         update_settings_panel(editor_state, dirty_mask);
@@ -90,7 +89,6 @@ pub fn handle_pointer_move(
 
 pub fn handle_pointer_leave(editor_state: &mut EditorState, dirty_mask: &mut u32) {
     editor_state.input.hovering = false;
-    super::pick::update(editor_state, dirty_mask);
     super::window::close_hover(editor_state, false, dirty_mask);
     update_magnifier(editor_state, dirty_mask);
     apply_damage_rects(editor_state, dirty_mask);
@@ -547,10 +545,6 @@ pub fn handle_pointer_button(
         pressed,
         dirty_mask,
     );
-    if matches!(button, MouseButton::Left) && !pressed {
-        super::pick::update(editor_state, dirty_mask);
-    }
-
     if (matches!(button, MouseButton::Left) && !pressed) || matches!(button, MouseButton::Right) {
         update_toolbar(editor_state, dirty_mask);
         update_settings_panel(editor_state, dirty_mask);

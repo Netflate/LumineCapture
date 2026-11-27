@@ -65,6 +65,9 @@ fn set_hover(state: &mut EditorState, old: Option<Rect>, dirty_mask: &mut u32) {
     let new = state.selection.hover();
     if old != new {
         damage(state, old, new);
+        if old.is_none() != new.is_none() {
+            damage(state, super::shown_hint(state), None);
+        }
         apply_damage_rects(state, dirty_mask);
     }
 }

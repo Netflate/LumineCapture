@@ -221,6 +221,26 @@ pub fn render_frame(req: &mut RenderRequest) {
         }
     }
 
+    if req.selection_hovered
+        && let (Some(sel), Some(edges)) = (req.selection, req.selection_edges)
+        && let Some(path) = rounded_rect_path(
+            sel,
+            hole_radius().max(0.0),
+            edges.top && edges.left,
+            edges.top && edges.right,
+            edges.bottom && edges.right,
+            edges.bottom && edges.left,
+        )
+    {
+        let color = crate::config::get().selection.hover_dim;
+        draw_clipped_to_dirty(
+            &mut Painter::new(req.canvas).with_scale(s),
+            dirty_rect,
+            sel,
+            |p| p.fill_path(&path, color),
+        );
+    }
+
     if !req.annotations_layer_empty {
         if let Some(dirty) = dirty_rect {
             blend_rect(req.annotations_layer, req.canvas, dirty, s);
