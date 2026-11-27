@@ -7,7 +7,7 @@ name = "lumine-capture"
 version = "0.4.0"
 authors = ["Netflate <netflate@gmail.com>"]
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.95"
 description = "Screenshot and annotation tool for Wayland with built-in OCR"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
@@ -52,9 +52,9 @@ tiny-skia = "0.12.0"
 usvg = "0.48.1"
 
 # ocr - PaddleOCR (PP-OCRv5) via ONNX Runtime; models are downloaded at runtime (ocr/models.rs)
-oar-ocr = "0.9"
+oar-ocr = "0.11"
 # not used directly: pins the ort version oar-ocr builds against and enables its WebGPU EP
-ort = { version = "=2.0.0-rc.13", features = ["webgpu"], optional = true }
+ort = { version = "=2.0.0-rc.15", features = ["webgpu"], optional = true }
 lzma-rust2 = { version = "0.21", default-features = false, features = ["std", "optimization"], optional = true }
 hmac-sha256 = "1.1"
 ureq = { version = "3.4", default-features = false, features = ["native-tls"] }

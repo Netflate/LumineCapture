@@ -27,7 +27,7 @@ pub fn find() -> Option<PathBuf> {
 }
 
 /// ORT the binary is linked with; a library from another version would not match its calls.
-pub const ORT: &str = "1.28.0";
+pub const ORT: &str = "1.31.0";
 
 /// `~/.local/share/LumineCapture/gpu/onnxruntime-<ORT>`, next to `models`
 pub fn download_dir() -> Option<PathBuf> {
@@ -85,15 +85,16 @@ mod fetch {
     use crate::ocr::models::Asset;
 
     pub const URL: &str =
-        "https://cdn.pyke.io/0/pyke:ort-rs/ms@1.28.0/x86_64-unknown-linux-gnu+webgpu.tar.lzma2";
+        "https://cdn.pyke.io/0/pyke:ort-rs/ms@1.31.0/x86_64-unknown-linux-gnu+webgpu.tar.lzma2";
     pub const ARCHIVE: Asset = Asset {
         file: "x86_64-unknown-linux-gnu+webgpu.tar.lzma2",
-        size: 13_739_496,
-        sha256: "68406bc32de516ee8baeaa4c5f2de2bb0031269f19ce8b76d64988c0498b93be",
+        size: 15_446_600,
+        sha256: "28903773a7a8fcde725f3f599d406692e947a0c1356e3d39d6dae41d6452f959",
+        url: Some(URL),
     };
-    pub const LIBRARY_SIZE: u64 = 12_129_088;
+    pub const LIBRARY_SIZE: u64 = 12_448_096;
     pub const LIBRARY_SHA256: &str =
-        "e07cc47ed362fbc24d1aa305a39419ef025332b00973581bdbcbd66e7621a44a";
+        "c8f5d561f502b40a119fba5091d45174dcb8940c4685cd1607c6ee035de4fc42";
 
     pub fn download() -> Result<(), String> {
         let dir =

@@ -12,7 +12,7 @@ Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 # ONNX Runtime ships prebuilt only for these
 ExclusiveArch:  x86_64 aarch64
 
-BuildRequires:  rust >= 1.88
+BuildRequires:  rust >= 1.95
 BuildRequires:  cargo
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
