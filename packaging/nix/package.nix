@@ -16,13 +16,25 @@ let
   pname = "lumine-capture";
   version = "0.5.0";
 
-  src = fetchurl {
-    url = "https://github.com/Netflate/LumineCapture/releases/download/v${version}/lumine-capture_${version}-1_amd64.deb";
-    hash = "sha256-G42lJEGvUi5pyJxQxAtLIIa3L0JoEuWZ/Q1j5tbjJE4=";
+  # Select the correct .deb based on architecture
+  debArch = if stdenv.hostPlatform.isAarch64 then "arm64" else "amd64";
+  debUrl = "https://github.com/Netflate/LumineCapture/releases/download/v${version}/lumine-capture_${version}-1_${debArch}.deb";
+
+  # Hashes for each architecture
+  debHashes = {
+    amd64 = "sha256-G42lJEGvUi5pyJxQxAtLIIa3L0JoEuWZ/Q1j5tbjJE4=";
+    arm64 = "sha256-Qhvcu9jM6yGE9OghcOHmIC+hi+gbTnoXd62Xi1+pRTw=";
   };
+
+  debHash = debHashes.${debArch};
 in
 stdenv.mkDerivation {
-  inherit pname version src;
+  inherit pname version;
+
+  src = fetchurl {
+    url = debUrl;
+    hash = debHash;
+  };
 
   nativeBuildInputs = [
     dpkg
@@ -82,7 +94,10 @@ stdenv.mkDerivation {
       ofl
     ];
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
     mainProgram = "lumine-capture";
   };
 }
