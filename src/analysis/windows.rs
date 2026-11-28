@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,7 +15,15 @@ struct NiriWindow {
     workspace_id: Option<u64>,
     is_floating: bool,
     is_focused: bool,
+    #[serde(default)]
+    focus_timestamp: Option<NiriFocusTimestamp>,
     layout: NiriLayout,
+}
+
+#[derive(Clone, Copy, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
+struct NiriFocusTimestamp {
+    secs: u64,
+    nanos: u32,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +49,8 @@ struct NiriOutput {
 struct NiriLogical {
     x: i32,
     y: i32,
+    width: u32,
+    height: u32,
 }
 
 #[derive(Deserialize)]
@@ -151,7 +162,7 @@ async fn gnome_query(stop: &AtomicBool) -> zbus::Result<Option<Vec<Rect>>> {
 
 fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
     let mut windows = ask::<Vec<NiriWindow>>(socket, b"\"Windows\"\n", "/Ok/Windows", stop)?;
-    windows.sort_by_key(|w| (!w.is_floating, !w.is_focused));
+    windows.sort_by_key(|w| (!w.is_floating, !w.is_focused, Reverse(w.focus_timestamp)));
     let workspaces =
         ask::<Vec<NiriWorkspace>>(socket, b"\"Workspaces\"\n", "/Ok/Workspaces", stop)?;
     let outputs = ask::<std::collections::HashMap<String, NiriOutput>>(
@@ -175,6 +186,14 @@ fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
         let Some(logical) = &output.logical else {
             continue;
         };
+        let Some(output_rect) = Rect::from_xywh(
+            logical.x as f32,
+            logical.y as f32,
+            logical.width as f32,
+            logical.height as f32,
+        ) else {
+            continue;
+        };
         let x = logical.x as f64 + pos.0 + window.layout.window_offset_in_tile.0;
         let y = logical.y as f64 + pos.1 + window.layout.window_offset_in_tile.1;
         if let Some(rect) = Rect::from_xywh(
@@ -182,7 +201,9 @@ fn niri_windows(socket: &str, stop: &AtomicBool) -> Option<Found> {
             y as f32,
             window.layout.window_size.0 as f32,
             window.layout.window_size.1 as f32,
-        ) {
+        )
+        .and_then(|rect| rect.intersect(&output_rect))
+        {
             rects.push(rect);
         }
     }
