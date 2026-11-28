@@ -6,17 +6,33 @@
   outputs =
     { self, nixpkgs }:
     let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems =
+        f:
+        builtins.listToAttrs (
+          map (system: {
+            name = system;
+            value = f system;
+          }) systems
+        );
     in
-    {
-      packages.${system} = {
-        lumine-capture = pkgs.callPackage ./packaging/nix/package.nix { };
-        default = self.packages.${system}.lumine-capture;
-      };
+    forAllSystems (
+      system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+      in
+      {
+        packages.${system} = {
+          lumine-capture = pkgs.callPackage ./packaging/nix/package.nix { };
+          default = self.packages.${system}.lumine-capture;
+        };
 
-      overlays.default = final: _prev: {
-        lumine-capture = final.callPackage ./packaging/nix/package.nix { };
-      };
-    };
+        overlays.default = final: _prev: {
+          lumine-capture = final.callPackage ./packaging/nix/package.nix { };
+        };
+      }
+    );
 }
