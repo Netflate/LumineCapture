@@ -23,11 +23,11 @@
         }) systems
       );
 
-      overlay = final: _prev: {
+      overlays.default = final: _prev: {
         lumine-capture = final.callPackage ./packaging/nix/package.nix { };
       };
     in
     {
-      inherit packages overlay;
+      inherit packages overlays;
     };
 }
