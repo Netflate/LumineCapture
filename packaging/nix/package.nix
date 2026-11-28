@@ -61,6 +61,7 @@ stdenv.mkDerivation {
       --replace-fail 'Exec=/usr/bin/lumine-capture' "Exec=$out/bin/lumine-capture"
 
     cp -r usr/share/icons $out/share/
+    cp -r usr/share/gnome-shell $out/share/
 
     install -Dm644 usr/share/doc/lumine-capture/LICENSE-MIT \
       usr/share/doc/lumine-capture/LICENSE-APACHE \
