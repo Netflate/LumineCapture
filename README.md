@@ -19,7 +19,7 @@
 
 <div align="center">
 
-![KDE Plasma](https://img.shields.io/badge/KDE_Plasma-supported-B483EF?logo=kde&logoColor=white&labelColor=1D1D2D) ![COSMIC](https://img.shields.io/badge/COSMIC-supported-B483EF?labelColor=1D1D2D) ![niri](https://img.shields.io/badge/niri-supported-B483EF?labelColor=1D1D2D) ![Umbriel](https://img.shields.io/badge/Umbriel-supported-B483EF?labelColor=1D1D2D) ![Hyprland](https://img.shields.io/badge/Hyprland-supported-B483EF?logo=hyprland&logoColor=white&labelColor=1D1D2D) ![GNOME](https://img.shields.io/badge/GNOME-not_yet-red?logo=gnome&logoColor=white&labelColor=1D1D2D)
+![KDE Plasma](https://img.shields.io/badge/KDE_Plasma-supported-B483EF?logo=kde&logoColor=white&labelColor=1D1D2D) ![COSMIC](https://img.shields.io/badge/COSMIC-supported-B483EF?labelColor=1D1D2D) ![niri](https://img.shields.io/badge/niri-supported-B483EF?labelColor=1D1D2D) ![Umbriel](https://img.shields.io/badge/Umbriel-supported-B483EF?labelColor=1D1D2D) ![Hyprland](https://img.shields.io/badge/Hyprland-supported-B483EF?logo=hyprland&logoColor=white&labelColor=1D1D2D) ![GNOME](https://img.shields.io/badge/GNOME-supported-B483EF?logo=gnome&logoColor=white&labelColor=1D1D2D)
 
 </div>
 
@@ -31,6 +31,7 @@
 - **Speed.** Starts instantly. The project is built with a focus on speed and optimization and avoids heavy libraries. You can see the comparison with Flameshot & Spectacle with benchmarks [here](#speed-comparison-luminecapture-vs-flameshot-vs-spectacle).
 - **Functionality.** :
   - OCR: fast text scanning, with the option to download and choose a specific model
+  - Window selection: hover a window and click to capture it
   - Scrolling capture: select a region and scroll, the long screenshot is stitched as you go
   - Pin
   - Color picker
@@ -83,7 +84,7 @@ LumineCapture supports different launch options, here is the most basic one:
 ### without GUI : 
 * `lumine-capture -f` (full workspace)  
 * `lumine-capture -f -m` (current monitor)  
-* `lumine-capture -w` (active window, currently works only on KDE)  
+* `lumine-capture -w` (active window, on GNOME works only with [extension](#gnome))  
 
 **Important:** by default every screenshot is also saved as a file and copied to the clipboard,
 even if in the editor you only chose to copy or pin it. There are two ways to change that:
@@ -118,7 +119,8 @@ lumine-capture --ocr-daemon [serve|status|stop|calibrate]
 
 Modes (without one, the editor opens):
   -f, --full           Capture the screen right away, no editor
-  -w, --window         Capture the active window right away (KDE Plasma only)
+  -w, --window         Capture the active window right away (KDE Plasma, COSMIC,
+                       Hyprland, niri, and GNOME with the extension)
   -r, --region [ocr]   Drag a region, releasing the mouse immediately takes the shot.
                        With ocr, reads the text in it instead. Unlike OCR in the editor,
                        it doesn't show any scanning progress: it closes, and when the scan
@@ -200,6 +202,8 @@ Options:
 | <kbd>M</kbd>                                                                  | Toggle the magnifier                                                           |
 | <kbd>[</kbd>, <kbd>]</kbd>                                                    | Decrease / increase the size (width or font) of the current tool               |
 | Double click on the selection                                                 | Finish with the default action, same as <kbd>Return</kbd>                      |
+| <kbd>L</kbd>                                                                  | Select the last selected region again                                          |
+| Mouse Wheel over a highlighted window or region                               | Switch between the window and the last region under the pointer                |
 | Right Click                                                                   | Clear the selection                                                            |
 | Mouse Wheel                                                                   | Change the tool's size (width or font)                                         |
 | Hold <kbd>Shift</kbd> while drawing                                           | Straight line, snaps to horizontal or vertical (Pen, Highlighter, Line, Arrow) |
@@ -217,8 +221,6 @@ With the OCR tool active, <kbd>Return</kbd> and <kbd>Ctrl</kbd> + <kbd>C</kbd> c
 ## Installation
 
 Packages are on the [releases page](https://github.com/Netflate/LumineCapture/releases/latest).
-
-> **GNOME is not supported yet.**
 
 Packages are built for x86_64 & ARM64 (aarch64), except for Arch package, its x86_64 only.
 
@@ -263,6 +265,23 @@ Or add as a flake input to your configuration:
 ```nix
 inputs.lumine-capture.url = "github:Netflate/LumineCapture";
 ```
+
+### GNOME
+
+Works fine out of the box. The packages also install an optional GNOME Shell extension (GNOME 45–51).
+After installing, don't forget to re-log first, then turn on *LumineCapture* in the Extensions app, or run:
+```sh
+gnome-extensions enable lumine-capture@netflate.github.io
+```
+
+<details> <summary>What the extension is for</summary>
+
+- no recording dot in the top bar, which spawns when screenshotting and will appear in the final result
+- `-w` (active window) and `-m` (monitor under the pointer)
+- window selection in the editor
+- pinned screenshots stay above other windows
+- scrolling capture without maximizing the window (just in case, the default way works fine)
+</details>
 
 ## Speed Comparison (LumineCapture vs Flameshot vs Spectacle)
 > every test ran on a dual-monitor setup, so each screenshot covered the whole workspace (both screens), which made every run a bit slower. Compare the tools with each other rather than looking at the absolute numbers.
@@ -309,7 +328,7 @@ Contributors are expected to take an equally responsible approach, more in [CONT
 
 ## Acknowledgments
 
-Scrolling capture comes from [jswysnemc](https://github.com/jswysnemc), the author of [mark-shot](https://github.com/jswysnemc/mark-shot) and [wayscrollshot](https://github.com/jswysnemc/wayscrollshot). He contributed the stitching engine and the first implementation of the feature ([#24](https://github.com/Netflate/LumineCapture/pull/24)). Thank you!
+Scrolling capture is based on [#24](https://github.com/Netflate/LumineCapture/pull/24) by jswysnemc, the creator of mark-shot.
 
 A lot of the reference for this project, including the layout of this README, was taken from [Spectacle](https://invent.kde.org/graphics/spectacle) and [Flameshot](https://github.com/flameshot-org/flameshot). Thanks to both projects and everyone who works on them.
 
@@ -321,9 +340,10 @@ The Hebrew recognizer is [Rivok/paddleocr-hebrew](https://huggingface.co/Rivok/p
 - [ ] QR code scanning ([#12](https://github.com/Netflate/LumineCapture/issues/12))
 - [ ] Themes, and a proper GUI to choose between them
 - [ ] Screen recording
-- [ ] GNOME support ([#21](https://github.com/Netflate/LumineCapture/issues/21))
+- [x] GNOME support ([#21](https://github.com/Netflate/LumineCapture/issues/21))
 - [ ] On-screen translation
 - [x] Scrolling screenshots
+
 ## License
 
 Licensed under either of
@@ -332,3 +352,5 @@ Licensed under either of
 - MIT license ([LICENSE-MIT](LICENSE-MIT))
 
 The bundled [Inter](https://github.com/rsms/inter) font is under the SIL Open Font License 1.1 ([LICENSE-OFL](assets/fonts/LICENSE-OFL.txt)).
+
+Wayland protocol files in [protocols/](protocols) keep their own licenses, stated in each file.

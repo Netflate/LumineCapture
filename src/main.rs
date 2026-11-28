@@ -29,7 +29,8 @@ Usage: {name} [MODE] [OPTIONS]
 
 Modes (without one, the editor opens):
   -f, --full           Capture the screen right away, no editor
-  -w, --window         Capture the active window right away (KDE Plasma only)
+  -w, --window         Capture the active window right away (KDE Plasma, COSMIC,
+                       Hyprland, niri, and GNOME with the extension)
   -r, --region [ocr]   Drag a region, releasing the mouse immediately takes the shot.
                        With ocr, reads the text in it instead. Unlike OCR in the editor,
                        it doesn't show any scanning progress: it closes, and when the scan
