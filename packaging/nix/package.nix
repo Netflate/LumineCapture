@@ -14,11 +14,11 @@
 
 let
   pname = "lumine-capture";
-  version = "0.4.0";
+  version = "0.5.0";
 
   src = fetchurl {
     url = "https://github.com/Netflate/LumineCapture/releases/download/v${version}/lumine-capture_${version}-1_amd64.deb";
-    hash = "sha256-JH/5fnJREfHeSaQvZUbev/rt4UvAA8Y/+tTNmdalY28=";
+    hash = "sha256-G42lJEGvUi5pyJxQxAtLIIa3L0JoEuWZ/Q1j5tbjJE4=";
   };
 in
 stdenv.mkDerivation {
