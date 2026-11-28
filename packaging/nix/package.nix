@@ -23,7 +23,7 @@ let
   # Hashes for each architecture
   debHashes = {
     amd64 = "sha256-G42lJEGvUi5pyJxQxAtLIIa3L0JoEuWZ/Q1j5tbjJE4=";
-    arm64 = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    arm64 = "sha256-Qhvcu9jM6yGE9OghcOHmIC+hi+gbTnoXd62Xi1+pRTw=";
   };
 
   debHash = debHashes.${debArch};
