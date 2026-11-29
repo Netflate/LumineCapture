@@ -119,7 +119,7 @@ impl Dispatch<HyprlandToplevelExportFrameV1, usize> for State {
                 stride,
             } => {
                 slot.size = Some((width, height));
-                slot.stride = stride;
+                slot.stride = Some(stride);
                 if let WEnum::Value(format) = format {
                     slot.formats.push(format);
                 }

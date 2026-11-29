@@ -189,10 +189,7 @@ impl Dispatch<ExtImageCopyCaptureSessionV1, usize> for State {
         use ext_image_copy_capture_session_v1::Event;
         let slot = &mut state.slots[idx];
         match event {
-            Event::BufferSize { width, height } => {
-                slot.size = Some((width, height));
-                slot.stride = width * 4;
-            }
+            Event::BufferSize { width, height } => slot.size = Some((width, height)),
             Event::ShmFormat {
                 format: WEnum::Value(format),
             } => slot.formats.push(format),

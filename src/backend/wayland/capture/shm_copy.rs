@@ -41,7 +41,7 @@ struct Target<S> {
 #[derive(Default)]
 pub(super) struct Slot {
     pub(super) size: Option<(u32, u32)>,
-    pub(super) stride: u32,
+    pub(super) stride: Option<u32>,
     pub(super) formats: Vec<wl_shm::Format>,
     pub(super) constraints_done: bool,
     pub(super) transform: Option<wl_output::Transform>,
@@ -114,8 +114,7 @@ fn capture_all<P: Protocol>(
     })?;
     check_failed(&state)?;
 
-    let mut pending: Vec<(RawPool, wl_buffer::WlBuffer, (bool, bool, usize))> =
-        Vec::with_capacity(targets.len());
+    let mut pending = Vec::with_capacity(targets.len());
     for (i, slot) in state.slots.iter().enumerate() {
         let target = &targets[i];
         let (w, h) = slot
@@ -133,13 +132,14 @@ fn capture_all<P: Protocol>(
             wl_shm::Format::Rgb888 | wl_shm::Format::Bgr888 => 3,
             _ => 4,
         };
+        let stride = slot.stride.unwrap_or(w * bytes_per_pixel as u32);
         // one Pool per monitors, otherwise it doesn't work at least on Niri
-        let mut pool = RawPool::new(slot.stride as usize * h as usize, &state.shm)
+        let mut pool = RawPool::new(stride as usize * h as usize, &state.shm)
             .map_err(|e| format!("capture target {i}: shm pool: {e}"))?;
-        let buffer = pool.create_buffer(0, w as i32, h as i32, slot.stride as i32, format, (), &qh);
+        let buffer = pool.create_buffer(0, w as i32, h as i32, stride as i32, format, (), &qh);
 
         protocol.copy(i, &buffer, (w, h), &qh);
-        pending.push((pool, buffer, (bgr, keep_alpha, bytes_per_pixel)));
+        pending.push((pool, buffer, (bgr, keep_alpha, bytes_per_pixel, stride)));
     }
 
     dispatch_until(&mut queue, &mut state, deadline, |s| {
@@ -148,20 +148,13 @@ fn capture_all<P: Protocol>(
     check_failed(&state)?;
 
     let mut frames = Vec::with_capacity(targets.len());
-    for (i, ((mut pool, buffer, (bgr, keep_alpha, bytes_per_pixel)), target)) in
+    for (i, ((mut pool, buffer, (bgr, keep_alpha, bytes_per_pixel, stride)), target)) in
         pending.into_iter().zip(targets).enumerate()
     {
         let slot = &state.slots[i];
         let (w, h) = slot.size.unwrap_or_default();
 
-        let mut pixels = read_rows(
-            pool.mmap(),
-            w,
-            h,
-            slot.stride,
-            slot.y_invert,
-            bytes_per_pixel,
-        );
+        let mut pixels = read_rows(pool.mmap(), w, h, stride, slot.y_invert, bytes_per_pixel);
         buffer.destroy();
         to_rgba(&mut pixels, bgr, keep_alpha);
         let transform = slot.transform.unwrap_or(target.transform);
