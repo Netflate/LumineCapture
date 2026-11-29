@@ -771,7 +771,7 @@ to = "cs"
 # layer   drawn above everything else until the capture is finished, so to check something
 #         outside the screenshot you'd have to cancel the capture.
 # auto    layer on niri and umbriel, where a window would be tiled into the layout, on COSMIC,
-#         and on Hyprland, where window mode breaks scrolling capture;
+#         and on Hyprland and sway, where window mode breaks scrolling capture;
 #         a fullscreen window everywhere else
 overlay = "auto"
 

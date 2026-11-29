@@ -221,12 +221,14 @@ pub enum OverlayShell {
 /// and there is few focus grabbing issues.
 /// Make sense to return to Window if these issues get fixed
 ///
-/// Hyprland doesn't draw what's under a fullscreen window, which breaks scrolling screenshot.
+/// Hyprland and sway don't draw what's under a fullscreen window, which breaks scrolling screenshot.
 pub fn initialize_overlay(
     conn: Connection,
 ) -> Result<Box<dyn ScreenOverlay>, Box<dyn std::error::Error>> {
     let layer = match crate::config::get().general.overlay {
-        OverlayShell::Auto => on_niri() || on_umbriel() || on_cosmic() || on_hyprland(),
+        OverlayShell::Auto => {
+            on_niri() || on_umbriel() || on_cosmic() || on_hyprland() || on_sway()
+        }
         shell => shell == OverlayShell::Layer,
     };
     info!(
@@ -253,6 +255,10 @@ fn on_cosmic() -> bool {
 
 fn on_hyprland() -> bool {
     desktop_is("Hyprland") || std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+}
+
+fn on_sway() -> bool {
+    desktop_is("sway") || std::env::var_os("SWAYSOCK").is_some()
 }
 
 /// Mutter puts an opaque black window under fullscreen windows, so scrolling runs in a maximized one.
