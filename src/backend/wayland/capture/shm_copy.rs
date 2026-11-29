@@ -114,7 +114,7 @@ fn capture_all<P: Protocol>(
     })?;
     check_failed(&state)?;
 
-    let mut pending: Vec<(RawPool, wl_buffer::WlBuffer, (bool, bool))> =
+    let mut pending: Vec<(RawPool, wl_buffer::WlBuffer, (bool, bool, usize))> =
         Vec::with_capacity(targets.len());
     for (i, slot) in state.slots.iter().enumerate() {
         let target = &targets[i];
@@ -129,13 +129,17 @@ fn capture_all<P: Protocol>(
                 )
             })?;
         let keep_alpha = target.keep_alpha && format_has_alpha;
+        let bytes_per_pixel = match format {
+            wl_shm::Format::Rgb888 | wl_shm::Format::Bgr888 => 3,
+            _ => 4,
+        };
         // one Pool per monitors, otherwise it doesn't work at least on Niri
         let mut pool = RawPool::new(slot.stride as usize * h as usize, &state.shm)
             .map_err(|e| format!("capture target {i}: shm pool: {e}"))?;
         let buffer = pool.create_buffer(0, w as i32, h as i32, slot.stride as i32, format, (), &qh);
 
         protocol.copy(i, &buffer, (w, h), &qh);
-        pending.push((pool, buffer, (bgr, keep_alpha)));
+        pending.push((pool, buffer, (bgr, keep_alpha, bytes_per_pixel)));
     }
 
     dispatch_until(&mut queue, &mut state, deadline, |s| {
@@ -144,13 +148,20 @@ fn capture_all<P: Protocol>(
     check_failed(&state)?;
 
     let mut frames = Vec::with_capacity(targets.len());
-    for (i, ((mut pool, buffer, (bgr, keep_alpha)), target)) in
+    for (i, ((mut pool, buffer, (bgr, keep_alpha, bytes_per_pixel)), target)) in
         pending.into_iter().zip(targets).enumerate()
     {
         let slot = &state.slots[i];
         let (w, h) = slot.size.unwrap_or_default();
 
-        let mut pixels = read_rows(pool.mmap(), w, h, slot.stride, slot.y_invert);
+        let mut pixels = read_rows(
+            pool.mmap(),
+            w,
+            h,
+            slot.stride,
+            slot.y_invert,
+            bytes_per_pixel,
+        );
         buffer.destroy();
         to_rgba(&mut pixels, bgr, keep_alpha);
         let transform = slot.transform.unwrap_or(target.transform);
@@ -197,12 +208,27 @@ pub(super) async fn capture_one<P: Protocol>(
         .ok_or_else(|| "window image has fewer pixels than its size".into())
 }
 
-fn read_rows(canvas: &[u8], w: u32, h: u32, stride: u32, y_invert: bool) -> Vec<u8> {
-    let (row, h, stride) = (w as usize * 4, h as usize, stride as usize);
-    let mut pixels = Vec::with_capacity(row * h);
+fn read_rows(
+    canvas: &[u8],
+    w: u32,
+    h: u32,
+    stride: u32,
+    y_invert: bool,
+    bytes_per_pixel: usize,
+) -> Vec<u8> {
+    let (w, h, stride) = (w as usize, h as usize, stride as usize);
+    let row = w * bytes_per_pixel;
+    let mut pixels = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         let src = if y_invert { h - 1 - y } else { y } * stride;
-        pixels.extend_from_slice(&canvas[src..src + row]);
+        let source_row = &canvas[src..src + row];
+        if bytes_per_pixel == 4 {
+            pixels.extend_from_slice(source_row);
+        } else {
+            for &[r, g, b] in source_row.as_chunks::<3>().0 {
+                pixels.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
     }
     pixels
 }
@@ -260,6 +286,8 @@ fn pick_format(formats: &[wl_shm::Format], alpha: bool) -> Option<(wl_shm::Forma
             (wl_shm::Format::Abgr8888, false, true),
             (wl_shm::Format::Xrgb8888, true, false),
             (wl_shm::Format::Xbgr8888, false, false),
+            (wl_shm::Format::Rgb888, true, false),
+            (wl_shm::Format::Bgr888, false, false),
         ]
     } else {
         [
@@ -267,6 +295,8 @@ fn pick_format(formats: &[wl_shm::Format], alpha: bool) -> Option<(wl_shm::Forma
             (wl_shm::Format::Argb8888, true, true),
             (wl_shm::Format::Xbgr8888, false, false),
             (wl_shm::Format::Abgr8888, false, true),
+            (wl_shm::Format::Rgb888, true, false),
+            (wl_shm::Format::Bgr888, false, false),
         ]
     };
     candidates.into_iter().find(|(f, _, _)| formats.contains(f))
@@ -416,6 +446,22 @@ mod tests {
             pick_format(&all, true),
             Some((Format::Argb8888, true, true))
         );
+        assert_eq!(
+            pick_format(&[Format::Bgr888], false),
+            Some((Format::Bgr888, false, false))
+        );
+        assert_eq!(
+            pick_format(&[Format::Bgr888], true),
+            Some((Format::Bgr888, false, false))
+        );
+        assert_eq!(
+            pick_format(&[Format::Rgb888], false),
+            Some((Format::Rgb888, true, false))
+        );
+        assert_eq!(
+            pick_format(&[Format::Bgr888, Format::Xrgb8888], false),
+            Some((Format::Xrgb8888, true, false))
+        );
     }
 
     #[test]
@@ -426,12 +472,33 @@ mod tests {
 
         let rows = |pixels: &[u8]| -> Vec<u8> { pixels.chunks(8).map(|r| r[0]).collect() };
 
-        let straight = read_rows(&canvas, 2, 3, 12, false);
+        let straight = read_rows(&canvas, 2, 3, 12, false, 4);
         assert_eq!(straight.len(), 2 * 3 * 4);
         assert!(!straight.contains(&0xEE), "row padding leaked");
         assert_eq!(rows(&straight), [1, 2, 3]);
 
-        let inverted = read_rows(&canvas, 2, 3, 12, true);
+        let inverted = read_rows(&canvas, 2, 3, 12, true, 4);
         assert_eq!(rows(&inverted), [3, 2, 1]);
+    }
+
+    #[test]
+    fn three_byte_rows_expand_without_padding_and_invert() {
+        let canvas = [
+            10, 11, 12, 20, 21, 22, 0xEE, 0xEE, 30, 31, 32, 40, 41, 42, 0xDD, 0xDD,
+        ];
+        let straight = read_rows(&canvas, 2, 2, 8, false, 3);
+        assert_eq!(
+            straight,
+            [
+                10, 11, 12, 255, 20, 21, 22, 255, 30, 31, 32, 255, 40, 41, 42, 255,
+            ]
+        );
+        let inverted = read_rows(&canvas, 2, 2, 8, true, 3);
+        assert_eq!(
+            inverted,
+            [
+                30, 31, 32, 255, 40, 41, 42, 255, 10, 11, 12, 255, 20, 21, 22, 255,
+            ]
+        );
     }
 }
