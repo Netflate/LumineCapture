@@ -30,6 +30,7 @@ pub struct TextContext<'a> {
     pub font_system: &'a mut FontSystem,
     pub swash_cache: &'a mut SwashCache,
     pub editors: &'a mut HashMap<u64, Editor<'static>>,
+    pub label_glyphs: Option<&'a text::LabelGlyphs>,
 }
 
 pub struct RenderRequest<'a> {
@@ -330,7 +331,7 @@ pub fn render_frame(req: &mut RenderRequest) {
             .with_text(req.text.font_system, req.text.swash_cache)
             .with_scale(s);
         draw_clipped_to_dirty(&mut p, dirty_rect, &label.slot, |p| {
-            crate::ui::size_label::draw(p, label);
+            crate::ui::size_label::draw(p, label, req.text.label_glyphs);
         });
     }
     if req.selection.is_none()

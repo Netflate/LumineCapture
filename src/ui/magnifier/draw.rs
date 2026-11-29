@@ -120,7 +120,9 @@ fn draw_color_label(p: &mut Painter, x: f32, y: f32, color: Color) {
     stroke_outline(p, plate, radius::panel());
 
     let text = crate::ui::settings_panel::ValueField::Hex.text(color);
-    let text_width = p.measure(&text, font::label());
+    let style = TextStyle::new(font::label(), cfg.label_text.get().color());
+    let shaped = p.shape(&text, style);
+    let text_width = shaped.as_ref().map_or(0.0, |text| text.width);
     let (swatch_size, swatch_gap) = (cfg.swatch_size, cfg.swatch_gap);
     let group = swatch_size + swatch_gap + text_width;
     let swatch_x = x + ((width - group) / 2.0).max(swatch_gap);
@@ -135,17 +137,15 @@ fn draw_color_label(p: &mut Painter, x: f32, y: f32, color: Color) {
         stroke_outline(p, swatch, cfg.swatch_radius);
     }
 
-    if let Some(text_rect) = Rect::from_xywh(
-        swatch_x + swatch_size + swatch_gap,
-        y,
-        (width - (swatch_x - x) - swatch_size - swatch_gap).max(0.0),
-        cfg.label_height,
-    ) {
-        p.text(
-            text_rect,
-            &text,
-            TextStyle::new(font::label(), cfg.label_text.get().color()),
-        );
+    if let Some(shaped) = &shaped
+        && let Some(text_rect) = Rect::from_xywh(
+            swatch_x + swatch_size + swatch_gap,
+            y,
+            (width - (swatch_x - x) - swatch_size - swatch_gap).max(0.0),
+            cfg.label_height,
+        )
+    {
+        p.draw_shaped(text_rect, shaped, style);
     }
 }
 

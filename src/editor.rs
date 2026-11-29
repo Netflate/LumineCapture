@@ -75,6 +75,7 @@ pub struct TextState {
     /// everything not included in Intern font loads up later after launch
     pub system_fonts: Option<std::thread::JoinHandle<cosmic_text::fontdb::Database>>,
     pub swash_cache: SwashCache,
+    pub label_glyphs: Option<crate::renderer::text::LabelGlyphs>,
     pub editors: HashMap<u64, Editor<'static>>,
     pub editing: Option<TextEditState>,
     pub preedit: Option<crate::tools::text::ime::Preedit>,

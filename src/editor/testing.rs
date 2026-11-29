@@ -31,6 +31,7 @@ pub fn editor(window: bool) -> EditorState {
             font_system: crate::fonts::bundled(),
             system_fonts: None,
             swash_cache: cosmic_text::SwashCache::new(),
+            label_glyphs: None,
             editors: HashMap::new(),
             editing: None,
             preedit: None,

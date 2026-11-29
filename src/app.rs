@@ -17,7 +17,7 @@ use crate::editor::dirty::{apply_damage_rects, is_dirty, mark_all_dirty, mark_di
 use crate::editor::{EditorState, Layers, OcrState, TextState};
 use crate::profiler::Profiler;
 use crate::renderer;
-use crate::theme::anim;
+use crate::theme::{anim, font};
 use crate::tools::Tool;
 use crate::types::{DamageRect, Mode, Outputs, OverlayEvent, SelectionEdges};
 use crate::ui::panel::UiPanel;
@@ -306,6 +306,7 @@ async fn start_capture(
             font_system: crate::fonts::bundled(),
             system_fonts: Some(system_fonts),
             swash_cache: SwashCache::new(),
+            label_glyphs: None,
             editors: HashMap::new(),
             editing: None,
             preedit: None,
@@ -511,6 +512,17 @@ fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
         && let Ok(db) = fonts.join()
     {
         crate::fonts::add_system(&mut editor_state.text.font_system, db);
+        editor_state.text.label_glyphs =
+            renderer::text::LabelGlyphs::new(&mut editor_state.text.font_system, font::label());
+        if let Some(glyphs) = editor_state.text.label_glyphs.as_ref() {
+            for placement in &editor_state.placements {
+                glyphs.prewarm(
+                    &mut editor_state.text.font_system,
+                    &mut editor_state.text.swash_cache,
+                    placement.scale,
+                );
+            }
+        }
     }
     if let Some(result) = editor_state.ocr.runtime.poll() {
         crate::tools::ocr::finish_ocr(editor_state, result, dirty_mask);
@@ -973,6 +985,7 @@ fn render_monitor(
             font_system: &mut editor_state.text.font_system,
             swash_cache: &mut editor_state.text.swash_cache,
             editors: &mut editor_state.text.editors,
+            label_glyphs: editor_state.text.label_glyphs.as_ref(),
         },
         active_text_id: frame.active_text_id,
 

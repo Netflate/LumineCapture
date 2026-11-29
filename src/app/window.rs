@@ -80,6 +80,7 @@ pub async fn run(
             font_system: crate::fonts::bundled(),
             system_fonts: Some(system_fonts),
             swash_cache: SwashCache::new(),
+            label_glyphs: None,
             editors: HashMap::new(),
             editing: None,
             preedit: None,

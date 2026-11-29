@@ -1,6 +1,6 @@
 use crate::editor::EditorState;
 use crate::renderer::Painter;
-use crate::renderer::text::TextStyle;
+use crate::renderer::text::{LabelGlyphs, TextStyle};
 use crate::theme::{font, radius};
 use crate::types::Placement;
 use tiny_skia::Rect;
@@ -75,8 +75,13 @@ pub fn on_monitor(label: &SizeLabel, placement: &Placement) -> Option<SizeLabel>
     })
 }
 
-pub fn draw(p: &mut Painter, label: &SizeLabel) {
-    let text_width = p.measure(&label.text, font::label());
+pub fn draw(p: &mut Painter, label: &SizeLabel, glyphs: Option<&LabelGlyphs>) {
+    let cfg = &crate::config::get().selection;
+    let style = TextStyle::new(font::label(), cfg.label_text.get().color()).center();
+    let shaped = glyphs
+        .and_then(|glyphs| glyphs.shape(&label.text, style))
+        .or_else(|| p.shape(&label.text, style));
+    let text_width = shaped.as_ref().map_or(0.0, |text| text.width);
     let plate_width = (text_width + HORIZONTAL_PADDING * 2.0).min(MAX_WIDTH);
     let x = if label.right_aligned {
         label.slot.right() - plate_width
@@ -86,19 +91,16 @@ pub fn draw(p: &mut Painter, label: &SizeLabel) {
     let Some(plate) = Rect::from_xywh(x, label.slot.top(), plate_width, HEIGHT) else {
         return;
     };
-    let cfg = &crate::config::get().selection;
     p.fill_rounded(plate, radius::panel(), cfg.label_background.get());
-    if let Some(text_rect) = Rect::from_xywh(
-        plate.left() + HORIZONTAL_PADDING,
-        plate.top(),
-        (plate.width() - HORIZONTAL_PADDING * 2.0).max(0.0),
-        HEIGHT,
-    ) {
-        p.text(
-            text_rect,
-            &label.text,
-            TextStyle::new(font::label(), cfg.label_text.get().color()).center(),
-        );
+    if let Some(shaped) = &shaped
+        && let Some(text_rect) = Rect::from_xywh(
+            plate.left() + HORIZONTAL_PADDING,
+            plate.top(),
+            (plate.width() - HORIZONTAL_PADDING * 2.0).max(0.0),
+            HEIGHT,
+        )
+    {
+        p.draw_shaped(text_rect, shaped, style);
     }
 }
 
