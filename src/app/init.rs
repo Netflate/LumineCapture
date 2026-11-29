@@ -102,7 +102,7 @@ pub fn build_layers(placements: &[Placement]) -> (Vec<Pixmap>, Vec<Pixmap>, Vec<
         let (w, h) = p.px_size();
 
         let mut dimmed = Pixmap::new(w, h).expect("Failed to create dimmed");
-        renderer::init_dimming(&mut dimmed, None, None, p.scale);
+        renderer::init_dimming(&mut dimmed, None, None, p.scale, false);
         canvases.push(dimmed.clone());
         dimmed_layers.push(dimmed);
         annotation_layers.push(Pixmap::new(w, h).expect("Failed to create annotations"));

@@ -197,6 +197,7 @@ pub fn render_frame(req: &mut RenderRequest) {
             req.selection,
             req.selection_edges,
             s,
+            req.selection_hovered,
         );
     }
     let dirty_rect = req.dirty_rect;
@@ -219,26 +220,6 @@ pub fn render_frame(req: &mut RenderRequest) {
                 None,
             );
         }
-    }
-
-    if req.selection_hovered
-        && let (Some(sel), Some(edges)) = (req.selection, req.selection_edges)
-        && let Some(path) = rounded_rect_path(
-            sel,
-            hole_radius().max(0.0),
-            edges.top && edges.left,
-            edges.top && edges.right,
-            edges.bottom && edges.right,
-            edges.bottom && edges.left,
-        )
-    {
-        let color = crate::config::get().selection.hover_dim;
-        draw_clipped_to_dirty(
-            &mut Painter::new(req.canvas).with_scale(s),
-            dirty_rect,
-            sel,
-            |p| p.fill_path(&path, color),
-        );
     }
 
     if !req.annotations_layer_empty {
@@ -580,6 +561,7 @@ pub fn init_dimming(
     selection: Option<&Rect>,
     edges: Option<&SelectionEdges>,
     scale: f32,
+    hovered: bool,
 ) {
     let px = dim_pixel();
     for d in dimmed.data_mut().as_chunks_mut::<4>().0 {
@@ -587,8 +569,21 @@ pub fn init_dimming(
     }
 
     if let Some(sel) = selection {
-        fill_rect(dimmed, sel, [0; 4], scale);
-        dim_hole_corners(dimmed, sel, edges, scale);
+        cut_hole(dimmed, sel, edges, scale, hovered);
+    }
+}
+
+fn cut_hole(
+    dimmed: &mut Pixmap,
+    sel: &Rect,
+    edges: Option<&SelectionEdges>,
+    scale: f32,
+    hovered: bool,
+) {
+    fill_rect(dimmed, sel, [0; 4], scale);
+    dim_hole_corners(dimmed, sel, edges, scale);
+    if hovered && let Some(edges) = edges {
+        tint_hole(dimmed, sel, edges, scale);
     }
 }
 
@@ -673,14 +668,92 @@ fn draw_clipped_to_dirty(
     let (cw, ch) = (p.canvas().width(), p.canvas().height());
     if let Some((x, y, w, h)) =
         scale_rect(&intersection, p.scale()).and_then(|r| rect_bounds(&r, cw, ch))
-        && let Some(mut tmp) = Pixmap::new(w, h)
     {
+        draw_to_pixel_rect(p, (x, y, w, h), paint);
+    }
+}
+
+fn draw_to_pixel_rect(
+    p: &mut Painter,
+    (x, y, w, h): (u32, u32, u32, u32),
+    paint: impl FnOnce(&mut Painter),
+) {
+    if let Some(mut tmp) = Pixmap::new(w, h) {
         let origin = (x as f32 / p.scale(), y as f32 / p.scale());
         {
             let mut sub = p.sub(&mut tmp).with_origin(origin);
             paint(&mut sub);
         }
         p.draw_pixmap(x as i32, y as i32, &tmp);
+    }
+}
+
+/// Full-screen cpu blending of `hover_dim` costs 15 ms per frame, so it's cached
+/// in `dimmed` and updated only when the zone or hover changes.
+/// Overwriting the transparent hole gives the same result as blending, so only
+/// the rounded corners use the AA path.
+fn tint_hole(dimmed: &mut Pixmap, sel: &Rect, edges: &SelectionEdges, scale: f32) {
+    let (width, height) = (dimmed.width(), dimmed.height());
+    let Some((x, y, w, h)) = scale_rect(sel, scale).and_then(|r| rect_bounds(&r, width, height))
+    else {
+        return;
+    };
+
+    let radius = hole_radius()
+        .max(0.0)
+        .min(sel.width() / 2.0)
+        .min(sel.height() / 2.0);
+    let side = ((radius * scale).ceil() as u32).min(w).min(h);
+    let left = x + side;
+    let right = x + w - side;
+    let top = y + side;
+    let bottom = y + h - side;
+    let hover_dim = crate::config::get().selection.hover_dim;
+    let crate::theme::Rgba(r, g, b, a) = hover_dim;
+    let px = tiny_skia::ColorU8::from_rgba(r, g, b, a).premultiply();
+    let px = [px.red(), px.green(), px.blue(), px.alpha()];
+    let stride = (width * 4) as usize;
+    let data = dimmed.data_mut();
+    for row in y..y + h {
+        let rounded_left =
+            (row < top && edges.top && edges.left) || (row >= bottom && edges.bottom && edges.left);
+        let rounded_right = (row < top && edges.top && edges.right)
+            || (row >= bottom && edges.bottom && edges.right);
+        let start = if rounded_left { left.min(x + w) } else { x };
+        let end = if rounded_right { right.max(x) } else { x + w };
+        if end > start {
+            let offset = row as usize * stride + start as usize * 4;
+            for pixel in data[offset..offset + (end - start) as usize * 4]
+                .as_chunks_mut::<4>()
+                .0
+            {
+                pixel.copy_from_slice(&px);
+            }
+        }
+    }
+
+    if let Some(path) = rounded_rect_path(
+        sel,
+        radius,
+        edges.top && edges.left,
+        edges.top && edges.right,
+        edges.bottom && edges.right,
+        edges.bottom && edges.left,
+    ) {
+        let mut painter = Painter::new(dimmed).with_scale(scale);
+        let corners = [
+            (edges.top && edges.left, x, y),
+            (edges.top && edges.right, x + w - side, y),
+            (edges.bottom && edges.right, x + w - side, y + h - side),
+            (edges.bottom && edges.left, x, y + h - side),
+        ];
+        for (rounded, corner_x, corner_y) in corners {
+            if rounded && side > 0 {
+                draw_to_pixel_rect(&mut painter, (corner_x, corner_y, side, side), |p| {
+                    p.fill_path(&path, hover_dim)
+                });
+            }
+        }
     }
 }
 
@@ -752,13 +825,13 @@ fn update_dimming_delta(
     next: Option<&Rect>,
     edges: Option<&SelectionEdges>,
     scale: f32,
+    hovered: bool,
 ) {
     if let Some(old) = prev {
         fill_rect(dimmed, old, dim_pixel(), scale);
     }
     if let Some(cur) = next {
-        fill_rect(dimmed, cur, [0; 4], scale);
-        dim_hole_corners(dimmed, cur, edges, scale);
+        cut_hole(dimmed, cur, edges, scale, hovered);
     }
 }
 

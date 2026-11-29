@@ -419,6 +419,7 @@ pub fn stop(editor_state: &mut EditorState, dirty_mask: &mut u32) {
             local.as_ref(),
             edges.as_ref(),
             editor_state.placements[i].scale,
+            false,
         );
     }
     crate::tools::dispatch_activate(editor_state.selected_tool, editor_state, dirty_mask);

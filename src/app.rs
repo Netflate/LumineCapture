@@ -684,14 +684,14 @@ impl Redraw {
 /// until then the damage piles up in `owed`
 struct Pacing {
     owed: Vec<Option<Redraw>>,
-    dimmed_for: Vec<Option<Rect>>,
+    dimmed_for: Vec<(Option<Rect>, bool)>,
 }
 
 impl Pacing {
     fn new(monitors: usize) -> Self {
         Self {
             owed: vec![None; monitors],
-            dimmed_for: vec![None; monitors],
+            dimmed_for: vec![(None, false); monitors],
         }
     }
 
@@ -838,7 +838,7 @@ fn render_monitor(
     i: usize,
     frame: &Frame,
     dirty_rect: Option<Rect>,
-    dimmed_for: &mut Option<Rect>,
+    dimmed_for: &mut (Option<Rect>, bool),
 ) -> Option<DamageRect> {
     // No loupe while reading text: it sits right where the
     // pointer is selecting and hides the line under it.
@@ -866,14 +866,14 @@ fn render_monitor(
         crate::tools::selection::global_selection_to_local(sel, &editor_state.placements[i])
     });
     let (local_sel, prev_local, mut edges) =
-        selection_render_info(editor_state, i, &zone, dimmed_for);
+        selection_render_info(editor_state, i, &zone, &dimmed_for.0);
     let size_label = editor_state
         .selection
         .zone
         .and_then(|sel| crate::ui::size_label::for_selection(editor_state, sel))
         .and_then(|label| crate::ui::size_label::on_monitor(&label, &editor_state.placements[i]));
-    let mut selection_dirty = *dimmed_for != zone;
-    *dimmed_for = zone;
+    let mut selection_dirty = *dimmed_for != (zone, selection_hovered);
+    *dimmed_for = (zone, selection_hovered);
     // Picture moved under the dim layer, which moves with it whole
     if window::paint(editor_state) {
         let scale = editor_state.placements[i].scale;
@@ -882,6 +882,7 @@ fn render_monitor(
             local_sel.as_ref(),
             edges.as_ref(),
             scale,
+            selection_hovered,
         );
         selection_dirty = false;
     }
