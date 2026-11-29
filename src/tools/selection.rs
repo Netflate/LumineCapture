@@ -193,7 +193,7 @@ impl ToolBehavior for SelectionTool {
     }
 }
 
-pub fn back(state: &mut EditorState, dirty_mask: &mut u32) {
+pub fn back(state: &mut EditorState, dirty_mask: &mut u32) -> bool {
     let drawing = state.input.mouse_down && state.input.drag_start.is_some();
     let mut before = state.selection.zone;
     if drawing {
@@ -209,11 +209,13 @@ pub fn back(state: &mut EditorState, dirty_mask: &mut u32) {
         .sheet
         .as_ref()
         .and_then(|_| state.whole_zone(state.input.pointer.monitor_idx));
-    if !state.input.mouse_down && state.selection.zone != zone {
+    let moved = !state.input.mouse_down && state.selection.zone != zone;
+    if moved {
         state.selection.zone = zone;
         state.record_crop(before);
         mark_all_dirty(dirty_mask, state.placements.len());
     }
+    drawing || moved
 }
 
 fn keep_inside(sel: Rect, bounds: Rect, moving: bool) -> Option<Rect> {

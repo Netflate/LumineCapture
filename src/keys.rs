@@ -57,6 +57,7 @@ pub enum Action {
     Finish(Finish),
     Cancel,
     Back,
+    BackOrCancel,
     Undo,
     Redo,
     SelectAll,
@@ -355,6 +356,12 @@ impl Keymap {
             };
             for chord in chords {
                 if let Some(owner) = owners.get(&chord) {
+                    if (*owner == "cancel" && *name == "back")
+                        || (*owner == "back" && *name == "cancel")
+                    {
+                        binds.insert(chord, Action::BackOrCancel);
+                        continue;
+                    }
                     warn!(
                         "config: keys.{name} reuses a chord of keys.{owner}, keeping keys.{owner}"
                     );
@@ -523,6 +530,23 @@ mod tests {
             map.lookup(chord(CTRL, Key::Char('c'))),
             Some(Action::Finish(Finish::Copy))
         );
+    }
+
+    #[test]
+    fn a_cancel_and_back_chord_goes_back_first() {
+        let overrides = BTreeMap::from([
+            (
+                "cancel".into(),
+                Binding::Many(vec!["Escape".into(), "RightClick".into()]),
+            ),
+            ("back".into(), Binding::One("RightClick".into())),
+        ]);
+        let map = Keymap::build(&overrides);
+        assert_eq!(
+            map.lookup(parse("RightClick").unwrap()),
+            Some(Action::BackOrCancel)
+        );
+        assert_eq!(map.lookup(parse("Escape").unwrap()), Some(Action::Cancel));
     }
 
     #[test]

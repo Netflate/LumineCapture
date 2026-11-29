@@ -315,14 +315,28 @@ pub fn release_crop_for_history(state: &mut EditorState, dirty_mask: &mut u32) -
 
 pub fn retake_crop(state: &mut EditorState, dirty_mask: &mut u32) {
     hold_crop(state);
-    back(state, dirty_mask);
+    reset(state, dirty_mask);
 }
 
 pub fn awaiting(state: &EditorState) -> bool {
     state.selected_tool == Tool::Ocr && state.ocr.await_region && !state.ocr.runtime.is_busy()
 }
 
-pub fn back(state: &mut EditorState, dirty_mask: &mut u32) {
+pub fn back(state: &mut EditorState, dirty_mask: &mut u32) -> bool {
+    let had_something = state.ocr.redrag
+        || state.ocr.runtime.is_busy()
+        || state.ocr.view.is_active()
+        || state
+            .ocr
+            .crop
+            .is_some_and(|crop| crop != state.selection.zone);
+    if had_something {
+        reset(state, dirty_mask);
+    }
+    had_something
+}
+
+fn reset(state: &mut EditorState, dirty_mask: &mut u32) {
     if state.ocr.redrag {
         state.ocr.redrag = false;
         state.tool_active = false;
@@ -345,7 +359,7 @@ pub fn interrupt_scan(state: &mut EditorState, dirty_mask: &mut u32) -> bool {
     if !state.ocr.runtime.is_busy() {
         return false;
     }
-    back(state, dirty_mask);
+    reset(state, dirty_mask);
     true
 }
 

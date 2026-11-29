@@ -522,7 +522,7 @@ impl KeyboardHandler for Pin {
         // uses the same bind as our usual overlay
         let chord = keysym::chord(event.keysym, event.raw_code, self.mods);
         match chord.and_then(|c| keys::map().lookup(c)) {
-            Some(Action::Cancel) => self.exit = true,
+            Some(Action::Cancel | Action::BackOrCancel) => self.exit = true,
             Some(Action::Finish(Finish::Copy)) => {
                 if self.copying.as_ref().is_some_and(|h| !h.is_finished()) {
                     return;

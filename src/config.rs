@@ -858,6 +858,7 @@ accept = "Return"
 copy = "Ctrl+C"
 save = "Ctrl+S"
 pin = "Ctrl+P"
+# a chord in both cancel and back goes back first and cancels once there is nothing left
 cancel = "Escape"
 back = "RightClick"
 undo = "Ctrl+Z"

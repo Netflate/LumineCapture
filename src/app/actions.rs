@@ -23,12 +23,12 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
     if editor_state.mode == Mode::Ocr
         && !matches!(
             action,
-            Action::Cancel | Action::Back | Action::ToggleMagnifier
+            Action::Cancel | Action::Back | Action::BackOrCancel | Action::ToggleMagnifier
         )
     {
         return;
     }
-    if editor_state.mode == Mode::Pick && !matches!(action, Action::Cancel) {
+    if editor_state.mode == Mode::Pick && !matches!(action, Action::Cancel | Action::BackOrCancel) {
         return;
     }
     editor_state.settings_panel.cancel_scroll();
@@ -87,23 +87,14 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
             }
         }
         Action::Finish(finish) => editor_state.finish = Some(finish.into()),
-        Action::Cancel => {
-            if crate::tools::ocr::interrupt_scan(editor_state, dirty_mask) {
-                refresh_panels(editor_state, dirty_mask);
-            } else {
-                editor_state.cancel = true;
-            }
-        }
+        Action::Cancel => cancel(editor_state, dirty_mask),
         Action::Back => {
-            if !super::scroll::blocks_tool(editor_state) {
-                match editor_state.selected_tool {
-                    Tool::Selection => crate::tools::selection::back(editor_state, dirty_mask),
-                    Tool::Ocr => crate::tools::ocr::back(editor_state, dirty_mask),
-                    _ => {}
-                }
+            back(editor_state, dirty_mask);
+        }
+        Action::BackOrCancel => {
+            if editor_state.mode == Mode::Pick || !back(editor_state, dirty_mask) {
+                cancel(editor_state, dirty_mask);
             }
-            crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
-            update_settings_panel(editor_state, dirty_mask);
         }
         Action::Undo => step_history(editor_state, EditorState::undo, dirty_mask),
         Action::Redo => step_history(editor_state, EditorState::redo, dirty_mask),
@@ -135,6 +126,26 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
         }
     }
     apply_damage_rects(editor_state, dirty_mask);
+}
+
+fn cancel(editor_state: &mut EditorState, dirty_mask: &mut u32) {
+    if crate::tools::ocr::interrupt_scan(editor_state, dirty_mask) {
+        refresh_panels(editor_state, dirty_mask);
+    } else {
+        editor_state.cancel = true;
+    }
+}
+
+fn back(editor_state: &mut EditorState, dirty_mask: &mut u32) -> bool {
+    let changed = !super::scroll::blocks_tool(editor_state)
+        && match editor_state.selected_tool {
+            Tool::Selection => crate::tools::selection::back(editor_state, dirty_mask),
+            Tool::Ocr => crate::tools::ocr::back(editor_state, dirty_mask),
+            _ => false,
+        };
+    crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
+    update_settings_panel(editor_state, dirty_mask);
+    changed
 }
 
 fn step_history(
