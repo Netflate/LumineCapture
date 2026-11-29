@@ -142,10 +142,11 @@ impl Painter<'_> {
                     }
 
                     let draw_x = (x_start * s + physical.x as f32 + image.placement.left as f32
-                        - offset.0 * s) as i32;
-                    let draw_y = ((y_start + run.line_y) * s
-                        - image.placement.top as f32
-                        - offset.1 * s) as i32;
+                        - offset.0 * s)
+                        .floor() as i32;
+                    let draw_y =
+                        ((y_start + run.line_y) * s - image.placement.top as f32 - offset.1 * s)
+                            .floor() as i32;
 
                     if image.content == SwashContent::Mask
                         && let Some(mut glyph_pixmap) = Pixmap::new(width, height)
