@@ -646,7 +646,10 @@ fn draw_selection_hint(p: &mut Painter, sel: &Rect, dirty: Option<&Rect>) {
         };
         let border = cfg.border.get();
         let color = border.with_alpha(border.alpha() / 2);
-        draw_clipped_to_dirty(p, dirty, &outer, |p| p.stroke_path(&path, color, &stroke));
+        // the stroke reaches past `outer` by its width, and the fast path
+        // in draw_clipped_to_dirty would paint it outside the dirty rect
+        let bounds = crate::editor::dirty::expand_rect(&outer, cfg.border_width).unwrap_or(outer);
+        draw_clipped_to_dirty(p, dirty, &bounds, |p| p.stroke_path(&path, color, &stroke));
     }
 }
 
@@ -660,11 +663,16 @@ fn draw_clipped_to_dirty(
         paint(p);
         return;
     };
-    if bounds.intersect(dirty).is_none() {
+    let Some(intersection) = bounds.intersect(dirty) else {
+        return;
+    };
+    if intersection == *bounds {
+        paint(p);
         return;
     }
     let (cw, ch) = (p.canvas().width(), p.canvas().height());
-    if let Some((x, y, w, h)) = scale_rect(dirty, p.scale()).and_then(|r| rect_bounds(&r, cw, ch))
+    if let Some((x, y, w, h)) =
+        scale_rect(&intersection, p.scale()).and_then(|r| rect_bounds(&r, cw, ch))
         && let Some(mut tmp) = Pixmap::new(w, h)
     {
         let origin = (x as f32 / p.scale(), y as f32 / p.scale());
