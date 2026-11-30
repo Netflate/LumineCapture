@@ -176,6 +176,40 @@ pub fn apply_key_to_editor(
     false
 }
 
+pub fn unfocus(state: &mut EditorState) -> bool {
+    if state.text.editing.is_none() && state.selected_annotation.is_none() {
+        return false;
+    }
+    if let Some(edit) = state.text.editing.take() {
+        if let Some(prev_ann) = state
+            .annotations
+            .iter()
+            .find(|a| a.id == edit.annotation_id)
+        {
+            state.layer_damage_rects.push(prev_ann.damage_bbox(false));
+            state
+                .damage_rects
+                .push(DamageZone::Global(prev_ann.damage_bbox(true)));
+        }
+        if let Some(editor) = state.text.editors.get_mut(&edit.annotation_id) {
+            editor.set_selection(Selection::None);
+        }
+    }
+    if let Some(old_idx) = state.selected_annotation.take()
+        && let Some(old_ann) = state.annotations.get(old_idx)
+    {
+        state.layer_damage_rects.push(old_ann.damage_bbox(false));
+        state
+            .damage_rects
+            .push(DamageZone::Global(old_ann.damage_bbox(true)));
+        if let Some(editor) = state.text.editors.get_mut(&old_ann.id) {
+            editor.set_selection(Selection::None);
+        }
+    }
+    state.annotations_dirty = true;
+    true
+}
+
 // ── ToolBehavior ─────────────────────────────────────────────────────────────
 
 impl ToolBehavior for TextTool {
@@ -287,36 +321,7 @@ impl ToolBehavior for TextTool {
         }
 
         // 2. clicking on empty > remove prev text focus / selection if exists
-        let had_selection = state.selected_annotation.is_some() || state.text.editing.is_some();
-        if had_selection {
-            if let Some(edit) = state.text.editing.take() {
-                if let Some(prev_ann) = state
-                    .annotations
-                    .iter()
-                    .find(|a| a.id == edit.annotation_id)
-                {
-                    state.layer_damage_rects.push(prev_ann.damage_bbox(false));
-                    state
-                        .damage_rects
-                        .push(DamageZone::Global(prev_ann.damage_bbox(true)));
-                }
-                if let Some(editor) = state.text.editors.get_mut(&edit.annotation_id) {
-                    editor.set_selection(Selection::None);
-                }
-            }
-            if let Some(old_idx) = state.selected_annotation.take()
-                && let Some(old_ann) = state.annotations.get(old_idx)
-            {
-                state.layer_damage_rects.push(old_ann.damage_bbox(false));
-                state
-                    .damage_rects
-                    .push(DamageZone::Global(old_ann.damage_bbox(true)));
-                if let Some(editor) = state.text.editors.get_mut(&old_ann.id) {
-                    editor.set_selection(Selection::None);
-                }
-            }
-            state.selected_annotation = None;
-            state.annotations_dirty = true;
+        if unfocus(state) {
             return;
         }
 
@@ -472,35 +477,7 @@ impl ToolBehavior for TextTool {
     }
 
     fn on_deactivate(&self, state: &mut EditorState, _dirty_mask: &mut u32) {
-        if let Some(edit) = state.text.editing.take() {
-            if let Some(ann) = state
-                .annotations
-                .iter()
-                .find(|a| a.id == edit.annotation_id)
-            {
-                state.layer_damage_rects.push(ann.damage_bbox(false));
-                state
-                    .damage_rects
-                    .push(DamageZone::Global(ann.damage_bbox(true)));
-            }
-            if let Some(editor) = state.text.editors.get_mut(&edit.annotation_id) {
-                editor.set_selection(Selection::None);
-            }
-        }
-        if let Some(old_idx) = state.selected_annotation.take()
-            && let Some(old_ann) = state.annotations.get(old_idx)
-        {
-            state.layer_damage_rects.push(old_ann.damage_bbox(false));
-            state
-                .damage_rects
-                .push(DamageZone::Global(old_ann.damage_bbox(true)));
-            if let Some(editor) = state.text.editors.get_mut(&old_ann.id) {
-                editor.set_selection(Selection::None);
-            }
-        }
-        state.text.editing = None;
-        state.selected_annotation = None;
-        state.annotations_dirty = true;
+        unfocus(state);
     }
 
     fn cursor(&self, state: &EditorState) -> CursorIcon {

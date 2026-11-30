@@ -16,7 +16,8 @@ use super::input::{refresh_panels, select_tool};
 use super::panels::color::close_color_popover;
 use super::panels::model::close_model_popover;
 use super::panels::settings::{
-    apply_stepper_arrow_step, sync_stepper_edit_text, update_settings_panel,
+    apply_stepper_arrow_step, commit_stepper_text_edit, sync_stepper_edit_text,
+    update_settings_panel,
 };
 
 pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32) {
@@ -137,12 +138,24 @@ fn cancel(editor_state: &mut EditorState, dirty_mask: &mut u32) {
 }
 
 fn back(editor_state: &mut EditorState, dirty_mask: &mut u32) -> bool {
-    let changed = !super::scroll::blocks_tool(editor_state)
-        && match editor_state.selected_tool {
-            Tool::Selection => crate::tools::selection::back(editor_state, dirty_mask),
-            Tool::Ocr => crate::tools::ocr::back(editor_state, dirty_mask),
-            _ => false,
-        };
+    let changed = if editor_state.color_popover.open {
+        close_color_popover(editor_state, dirty_mask);
+        true
+    } else if editor_state.model_popover.open {
+        close_model_popover(editor_state, dirty_mask);
+        true
+    } else if editor_state.settings_panel.is_editing() {
+        commit_stepper_text_edit(editor_state, dirty_mask);
+        true
+    } else {
+        !super::scroll::blocks_tool(editor_state)
+            && match editor_state.selected_tool {
+                Tool::Selection => crate::tools::selection::back(editor_state, dirty_mask),
+                Tool::Ocr => crate::tools::ocr::back(editor_state, dirty_mask),
+                Tool::Text => crate::tools::text::unfocus(editor_state),
+                _ => false,
+            }
+    };
     crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
     update_settings_panel(editor_state, dirty_mask);
     changed
