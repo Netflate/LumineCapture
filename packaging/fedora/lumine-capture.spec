@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           lumine-capture
-Version:        0.5.0
+Version:        0.5.1
 Release:        1%{?dist}
 Summary:        Screenshot and annotation tool for Wayland with built-in OCR
 
@@ -71,6 +71,9 @@ cargo test --locked --profile dist
 %{_datadir}/gnome-shell/extensions/lumine-capture@netflate.github.io/
 
 %changelog
+* Tue Dec 01 2026 Netflate <netflate@gmail.com> - 0.5.1-1
+- Update to 0.5.1
+
 * Sat Nov 28 2026 Netflate <netflate@gmail.com> - 0.5.0-1
 - Update to 0.5.0
 
