@@ -268,7 +268,7 @@ inputs.lumine-capture.url = "github:Netflate/LumineCapture";
 
 ### GNOME
 
-Works fine out of the box. The packages also install an optional GNOME Shell extension (GNOME 45–51).
+Works fine out of the box. The packages also install an optional GNOME Shell extension (GNOME 45–51). The extension makes LumineCapture more reliable and adds a few features that can't be implemented without it.
 After installing, don't forget to re-log first, then turn on *LumineCapture* in the Extensions app, or run:
 ```sh
 gnome-extensions enable lumine-capture@netflate.github.io
@@ -281,6 +281,7 @@ gnome-extensions enable lumine-capture@netflate.github.io
 - window selection in the editor
 - pinned screenshots stay above other windows
 - scrolling capture without maximizing the window (just in case, the default way works fine)
+- no delay on one monitor when opening over the Activities overview with several monitors
 </details>
 
 ## Speed Comparison (LumineCapture vs Flameshot vs Spectacle)

@@ -858,9 +858,14 @@ accept = "Return"
 copy = "Ctrl+C"
 save = "Ctrl+S"
 pin = "Ctrl+P"
-# a chord in both cancel and back goes back first and cancels once there is nothing left
-cancel = "Escape"
+
+# back: closes a popover, ends a field or text edit, clears the selection
+# cancel closes the screenshot
+# the same key in both goes back first and closes once there is nothing left to back, e.g.
+# cancel = ["Escape", "RightClick"]
 back = "RightClick"
+cancel = "Escape"
+
 undo = "Ctrl+Z"
 redo = ["Ctrl+Shift+Z", "Ctrl+Y"]
 select_all = "Ctrl+A"
