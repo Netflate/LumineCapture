@@ -859,7 +859,7 @@ copy = "Ctrl+C"
 save = "Ctrl+S"
 pin = "Ctrl+P"
 
-# back: closes a popover, ends a field or text edit, clears the selection
+# back: closes a popover, ends a field or text edit, returns to the selection tool, clears the selection
 # cancel closes the screenshot
 # the same key in both goes back first and closes once there is nothing left to back, e.g.
 # cancel = ["Escape", "RightClick"]

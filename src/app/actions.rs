@@ -108,20 +108,22 @@ pub fn run(editor_state: &mut EditorState, action: Action, dirty_mask: &mut u32)
         Action::SelectAll | Action::Move { .. } | Action::Resize { .. }
             if editor_state.scroll.is_some() => {}
         Action::SelectAll => select_all(editor_state, dirty_mask),
-        Action::ToggleUi | Action::Tool(_) if editor_state.region() => {}
+        Action::ToggleUi if editor_state.region() => {}
         Action::ToggleUi => toggle_ui(editor_state, dirty_mask),
         Action::ToggleMagnifier => toggle_magnifier(editor_state, dirty_mask),
         Action::ScrollCapture => begin_scroll_capture(editor_state, dirty_mask),
         Action::SizeUp => step_size(editor_state, StepperArrow::Up, dirty_mask),
         Action::SizeDown => step_size(editor_state, StepperArrow::Down, dirty_mask),
-        Action::Tool(tool) if !busy => select_tool(editor_state, tool, dirty_mask),
+        Action::Tool(tool) => {
+            switch_tool(editor_state, tool, dirty_mask);
+        }
         Action::Move { dir, fast } if !busy => {
             nudge_selection(editor_state, dir, fast, false, dirty_mask)
         }
         Action::Resize { dir, fast } if !busy => {
             nudge_selection(editor_state, dir, fast, true, dirty_mask)
         }
-        Action::Tool(_) | Action::Move { .. } | Action::Resize { .. } => {}
+        Action::Move { .. } | Action::Resize { .. } => {}
         Action::ZoomIn | Action::ZoomOut | Action::ZoomFit | Action::ZoomActual => {
             super::window::zoom_key(editor_state, action, dirty_mask)
         }
@@ -151,14 +153,31 @@ fn back(editor_state: &mut EditorState, dirty_mask: &mut u32) -> bool {
         !super::scroll::blocks_tool(editor_state)
             && match editor_state.selected_tool {
                 Tool::Selection => crate::tools::selection::back(editor_state, dirty_mask),
-                Tool::Ocr => crate::tools::ocr::back(editor_state, dirty_mask),
-                Tool::Text => crate::tools::text::unfocus(editor_state),
-                _ => false,
+                Tool::Ocr => {
+                    crate::tools::ocr::back(editor_state, dirty_mask)
+                        || switch_tool(editor_state, Tool::Selection, dirty_mask)
+                }
+                Tool::Text => {
+                    crate::tools::text::unfocus(editor_state)
+                        || switch_tool(editor_state, Tool::Selection, dirty_mask)
+                }
+                _ => switch_tool(editor_state, Tool::Selection, dirty_mask),
             }
     };
     crate::app::panels::toolbar::update_toolbar(editor_state, dirty_mask);
     update_settings_panel(editor_state, dirty_mask);
     changed
+}
+
+fn switch_tool(editor_state: &mut EditorState, tool: Tool, dirty_mask: &mut u32) -> bool {
+    if editor_state.region() {
+        return false;
+    }
+    if editor_state.tool_active || editor_state.input.mouse_down {
+        return true;
+    }
+    select_tool(editor_state, tool, dirty_mask);
+    editor_state.selected_tool == tool
 }
 
 fn step_history(
