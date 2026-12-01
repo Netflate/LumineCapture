@@ -14,7 +14,7 @@
 
 let
   pname = "lumine-capture";
-  version = "0.5.0";
+  version = "0.5.1";
 
   # Select the correct .deb based on architecture
   debArch = if stdenv.hostPlatform.isAarch64 then "arm64" else "amd64";
@@ -22,8 +22,8 @@ let
 
   # Hashes for each architecture
   debHashes = {
-    amd64 = "sha256-G42lJEGvUi5pyJxQxAtLIIa3L0JoEuWZ/Q1j5tbjJE4=";
-    arm64 = "sha256-Qhvcu9jM6yGE9OghcOHmIC+hi+gbTnoXd62Xi1+pRTw=";
+    amd64 = "sha256-93FDmr6RSvLKD7+Xp1cGD246QDaUbh1/gYCUfqDxClE=";
+    arm64 = "sha256-ep/d4RSexEITPkI6yqX2I3yZ7XfGaQvLDp1tJeRGFao=";
   };
 
   debHash = debHashes.${debArch};
