@@ -26,6 +26,7 @@ const XML = `<node>
         <method name="KeepAbove" />
         <method name="Passthrough" />
         <method name="ClaimRecording" />
+        <method name="HideOverview" />
     </interface>
 </node>`;
 
@@ -78,6 +79,11 @@ export default class LumineCaptureExtension extends Extension {
     GetPointerAsync(_params, invocation) {
         const [x, y] = global.get_pointer();
         invocation.return_value(new GLib.Variant('(ii)', [x, y]));
+    }
+
+    HideOverviewAsync(_params, invocation) {
+        Main.overview.hide();
+        invocation.return_value(null);
     }
 
     async GetWindowsAsync(_params, invocation) {
