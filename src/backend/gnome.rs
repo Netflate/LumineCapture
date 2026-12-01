@@ -20,6 +20,7 @@ trait Shell {
     fn get_pointer(&self) -> zbus::Result<(i32, i32)>;
     fn get_windows(&self) -> zbus::Result<Vec<Rect>>;
     fn keep_above(&self) -> zbus::Result<()>;
+    fn hide_overview(&self) -> zbus::Result<()>;
     fn passthrough(&self) -> zbus::Result<()>;
     fn claim_recording(&self) -> zbus::Result<()>;
 }
@@ -66,6 +67,19 @@ pub async fn windows(conn: &Connection) -> zbus::Result<Vec<Rect>> {
 pub async fn claim_recording(conn: &Connection) {
     if let Err(error) = async { proxy(conn).await?.claim_recording().await }.await {
         log::debug!("GNOME recording claim failed: {error}");
+    }
+}
+
+pub async fn hide_overview() {
+    if let Err(error) = async {
+        proxy(&Connection::session().await?)
+            .await?
+            .hide_overview()
+            .await
+    }
+    .await
+    {
+        log::debug!("GNOME hide-overview failed: {error}");
     }
 }
 

@@ -271,6 +271,9 @@ async fn start_capture(
     capture.hold_session();
     let screenshots = capture.capture_frame(&outputs).await?;
     drop(shot_tx);
+    if crate::backend::desktop_is("GNOME") {
+        tokio::spawn(crate::backend::gnome::hide_overview());
+    }
     prof.mark("capture");
 
     let kept: Vec<usize> = screenshots.frames.iter().map(|f| f.output).collect();
