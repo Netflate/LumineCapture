@@ -158,10 +158,12 @@ pub fn composite(
         let src = &capture.pixmap;
         let sx = scale * placement.size.0 as f32 / src.width() as f32;
         let sy = scale * placement.size.1 as f32 / src.height() as f32;
+        let dx = scale * placement.size.0 as f32 - src.width() as f32;
+        let dy = scale * placement.size.1 as f32 - src.height() as f32;
         let tx = (placement.position.0 - left) as f32 * scale;
         let ty = (placement.position.1 - top) as f32 * scale;
 
-        if sx == 1.0 && sy == 1.0 && tx.fract() == 0.0 && ty.fract() == 0.0 {
+        if dx.abs() < 1.0 && dy.abs() < 1.0 {
             out.draw_pixmap(
                 tx as i32,
                 ty as i32,
