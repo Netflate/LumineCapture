@@ -41,11 +41,10 @@ impl ShmBuffer {
         self.buffer.wl_buffer()
     }
 
-    pub fn write_pixels(&mut self, pool: &mut SlotPool, pixels: &[u8]) {
-        if let Some(canvas) = pool.canvas(&self.buffer) {
-            let len = pixels.len().min(canvas.len());
-
-            copy_swizzled(&mut canvas[..len], &pixels[..len]);
+    pub fn write_pixels(&self, pool: &mut SlotPool, pixels: &[u8], src_width: u32) {
+        if let Some(canvas) = self.canvas(pool) {
+            let dst_width = self.buffer.stride() as u32 / 4;
+            copy_pixels_2d(canvas, pixels, dst_width, src_width);
         }
     }
 
@@ -76,6 +75,32 @@ impl ShmBuffer {
         }
     }
 }
+
+fn copy_pixels_2d(dst: &mut [u8], pixels: &[u8], dst_width: u32, src_width: u32) {
+    let src_stride = src_width as usize * 4;
+    let dst_stride = dst_width as usize * 4;
+    let height = (pixels.len() / src_stride).min(dst.len() / dst_stride);
+    let (image, bottom) = dst.split_at_mut(height * dst_stride);
+    if dst_stride == src_stride {
+        copy_swizzled(image, pixels);
+    } else {
+        sync_window(
+            image,
+            dst_width,
+            pixels,
+            src_width,
+            (0, 0),
+            (0, 0, src_width, height as u32),
+        );
+        if dst_stride > src_stride {
+            for row in image.chunks_exact_mut(dst_stride) {
+                row[src_stride..].fill(0);
+            }
+        }
+    }
+    bottom.fill(0);
+}
+
 // first frame of a new buffer is fully damaged, its slot may still hold the same pixels
 // from earlier buffer, nothing looks changed then, but the compositor has never seen this one
 pub fn damage_of(fresh: bool, size: (u32, u32), changed: Vec<DamageRect>) -> Vec<DamageRect> {
@@ -214,7 +239,38 @@ fn tile_rects(changed: &[bool], cols: usize) -> Vec<DamageRect> {
 
 #[cfg(test)]
 mod tests {
-    use super::{damage_of, sync_into, sync_rect, sync_window, tile_rects};
+    use super::{copy_pixels_2d, damage_of, sync_into, sync_rect, sync_window, tile_rects};
+
+    #[test]
+    fn padded_preview_clears_reused_buffer_edges() {
+        let rgba = [1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255];
+        let first_row = [3, 2, 1, 255, 6, 5, 4, 255];
+        let second_row = [9, 8, 7, 255, 12, 11, 10, 255];
+        let mut taller = [255; 24];
+        copy_pixels_2d(&mut taller, &rgba, 2, 2);
+        assert_eq!(taller[..8], first_row);
+        assert_eq!(taller[8..16], second_row);
+        assert_eq!(taller[16..], [0; 8]);
+
+        let mut wider_and_taller = [255; 36];
+        copy_pixels_2d(&mut wider_and_taller, &rgba, 3, 2);
+        assert_eq!(wider_and_taller[..8], first_row);
+        assert_eq!(wider_and_taller[8..12], [0; 4]);
+        assert_eq!(wider_and_taller[12..20], second_row);
+        assert_eq!(wider_and_taller[20..], [0; 16]);
+    }
+
+    #[test]
+    fn smaller_preview_copies_the_pixels_that_fit() {
+        let rgba = [1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255];
+        let mut shorter = [0; 8];
+        copy_pixels_2d(&mut shorter, &rgba, 2, 2);
+        assert_eq!(shorter, [3, 2, 1, 255, 6, 5, 4, 255]);
+
+        let mut narrower = [0; 8];
+        copy_pixels_2d(&mut narrower, &rgba, 1, 2);
+        assert_eq!(narrower, [3, 2, 1, 255, 9, 8, 7, 255]);
+    }
 
     #[test]
     fn fresh_buffer_is_damaged_completely() {

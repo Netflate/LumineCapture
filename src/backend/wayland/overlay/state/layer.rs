@@ -37,10 +37,10 @@ impl LayerShellHandler for OverlayState {
         if probe.buffer.is_some() {
             return;
         }
-        let Ok(mut buffer) = create_shm_buffer(&mut self.pool, 1, 1) else {
+        let Ok(buffer) = create_shm_buffer(&mut self.pool, 1, 1) else {
             return;
         };
-        buffer.write_pixels(&mut self.pool, &[0; 4]);
+        buffer.write_pixels(&mut self.pool, &[0; 4], 1);
         layer.wl_surface().attach(Some(buffer.wl_buffer()), 0, 0);
         layer.wl_surface().damage_buffer(0, 0, 1, 1);
         layer.commit();
