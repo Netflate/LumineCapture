@@ -634,21 +634,33 @@ impl ScreenOverlay for WaylandOverlay {
             return Err("can't scale the background without wp_viewporter".into());
         }
 
+        // Layer-shell configures can round the fullscreen area differently from the output.
+        // The snapshot covers the output, so use its logical size for the preview viewport.
+        let logical_size = state
+            .viewporter
+            .as_ref()
+            .and(sd.output.as_ref())
+            .and_then(|wl_output| state.outputs.iter().find(|o| &o.wl_output == wl_output))
+            .and_then(|output| output.info.logical_size)
+            .filter(|&(w, h)| w > 0 && h > 0)
+            .map_or((width, height), |(w, h)| (w as u32, h as u32));
+
         let (subsurface, surface) = subcompositor.create_subsurface(sd.surface.clone(), &qh);
         subsurface.place_below(&sd.surface);
         let viewport = state.viewporter.as_ref().map(|viewporter| {
             let viewport = viewporter.get_viewport(&surface, &qh, ());
-            viewport.set_destination(sd.width as i32, sd.height as i32);
+            viewport.set_destination(logical_size.0 as i32, logical_size.1 as i32);
             viewport
         });
         if let Ok(region) = Region::new(&state.compositor_state) {
             surface.set_input_region(Some(region.wl_region()));
         }
 
-        let mut buffer = create_shm_buffer(&mut state.pool, width, height)?;
-        buffer.write_pixels(&mut state.pool, pixels);
+        let (bw, bh) = crate::types::px_size(logical_size, sd.scale);
+        let buffer = create_shm_buffer(&mut state.pool, bw, bh)?;
+        buffer.write_pixels(&mut state.pool, pixels, width);
         surface.attach(Some(buffer.wl_buffer()), 0, 0);
-        surface.damage_buffer(0, 0, width as i32, height as i32);
+        surface.damage_buffer(0, 0, bw as i32, bh as i32);
         surface.commit();
 
         sd.background = Some(Background {
