@@ -252,6 +252,11 @@ or build it yourself from the [PKGBUILD](packaging/arch/PKGBUILD) (the only way 
 git clone https://github.com/Netflate/LumineCapture && cd LumineCapture/packaging/arch && makepkg -si
 ```
 
+**openSUSE Tumbleweed**
+```sh
+sudo zypper install lumine-capture
+```
+
 **aerynOS**
 ```sh
 sudo moss pad lumine-capture
