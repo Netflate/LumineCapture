@@ -1,8 +1,8 @@
 use crate::editor::EditorState;
-use crate::renderer::Painter;
-use crate::renderer::text::{LabelGlyphs, TextStyle};
 use crate::theme::{font, radius};
 use crate::types::Placement;
+use shot_ui::Painter;
+use shot_ui::text::{LabelGlyphs, TextStyle};
 use tiny_skia::Rect;
 
 const HEIGHT: f32 = 26.0;
@@ -119,6 +119,8 @@ fn contains(bounds: &Rect, point: (f32, f32)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shot_ui::text::shape_single_line;
+    use tiny_skia::Color;
 
     fn rect(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
         Rect::from_ltrb(left, top, right, bottom).unwrap()
@@ -164,7 +166,45 @@ mod tests {
     #[test]
     fn maximum_label_text_fits_the_slot() {
         let mut fonts = crate::fonts::bundled();
-        let width = crate::renderer::measure_line_width("99999×99999", font::label(), &mut fonts);
+        let width = shot_ui::text::measure_line_width(
+            "99999×99999",
+            font::label(),
+            &mut fonts,
+            font::line_height(),
+        );
         assert!(width + HORIZONTAL_PADDING * 2.0 <= MAX_WIDTH);
+    }
+
+    #[test]
+    fn label_glyphs_match_single_line_shaping() {
+        let mut font_system = crate::fonts::bundled();
+        let size = crate::theme::font::label();
+        let line_height = crate::theme::font::line_height();
+        let glyphs = LabelGlyphs::new(&mut font_system, size, line_height).expect("label glyphs");
+        let style = TextStyle::new(size, Color::BLACK);
+        for text in ["1920×1080", "3840×2160"] {
+            let shaped = glyphs.shape(text, style).expect("supported label");
+            let (buffer, width, _) = shape_single_line(
+                &mut font_system,
+                text,
+                size,
+                cosmic_text::Weight::NORMAL,
+                cosmic_text::Style::Normal,
+                line_height,
+            );
+            let run = buffer.layout_runs().next().expect("layout run");
+            assert_eq!(shaped.width, width);
+            assert_eq!(
+                shaped
+                    .glyphs()
+                    .iter()
+                    .map(|glyph| (glyph.glyph_id, glyph.x))
+                    .collect::<Vec<_>>(),
+                run.glyphs
+                    .iter()
+                    .map(|glyph| (glyph.glyph_id, glyph.x))
+                    .collect::<Vec<_>>()
+            );
+        }
     }
 }

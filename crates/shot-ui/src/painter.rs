@@ -8,19 +8,18 @@ use std::collections::HashMap;
 
 use cosmic_text::{FontSystem, SwashCache};
 use tiny_skia::{
-    BlendMode, Color, FillRule, FilterQuality, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect,
-    Stroke, Transform,
+    Color, FillRule, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform,
 };
 use usvg::Tree;
 
 use super::paths::{Corners, rounded_rect_path};
-use crate::theme::{radius, stroke};
 
 pub type Icons = HashMap<&'static str, Tree>;
 
 pub(super) struct Fonts<'a> {
     pub(super) system: &'a mut FontSystem,
     pub(super) cache: &'a mut SwashCache,
+    pub(super) line_height: f32,
 }
 
 pub struct Painter<'a> {
@@ -30,8 +29,8 @@ pub struct Painter<'a> {
     // handles and carets take their sizes through `ui()` and don't grow
     zoom: f32,
     // top-left corner position in the coorindates callers drawn in
-    pub(super) origin: (f32, f32),
-    pub(super) icons: Option<&'a Icons>,
+    origin: (f32, f32),
+    icons: Option<&'a Icons>,
     pub(super) fonts: Option<Fonts<'a>>,
 }
 
@@ -52,8 +51,17 @@ impl<'a> Painter<'a> {
         self
     }
 
-    pub fn with_text(mut self, system: &'a mut FontSystem, cache: &'a mut SwashCache) -> Self {
-        self.fonts = Some(Fonts { system, cache });
+    pub fn with_text(
+        mut self,
+        system: &'a mut FontSystem,
+        cache: &'a mut SwashCache,
+        line_height: f32,
+    ) -> Self {
+        self.fonts = Some(Fonts {
+            system,
+            cache,
+            line_height,
+        });
         self
     }
 
@@ -64,9 +72,13 @@ impl<'a> Painter<'a> {
             zoom: self.zoom,
             origin: (self.origin.0 / k, self.origin.1 / k),
             icons: self.icons,
-            fonts: self.fonts.as_mut().map(|fonts| Fonts {
-                system: &mut *fonts.system,
-                cache: &mut *fonts.cache,
+            fonts: self.fonts.as_mut().map(|fonts| {
+                let line_height = fonts.line_height;
+                Fonts {
+                    system: &mut *fonts.system,
+                    cache: &mut *fonts.cache,
+                    line_height,
+                }
             }),
         }
     }
@@ -86,26 +98,32 @@ impl<'a> Painter<'a> {
         self
     }
 
+    #[inline]
     pub fn canvas(&mut self) -> &mut Pixmap {
         self.canvas
     }
 
+    #[inline]
     pub fn scale(&self) -> f32 {
         self.scale * self.zoom
     }
 
+    #[inline]
     pub fn ui_scale(&self) -> f32 {
         self.scale
     }
 
+    #[inline]
     pub fn zoom(&self) -> f32 {
         self.zoom
     }
 
+    #[inline]
     pub fn ui(&self, len: f32) -> f32 {
         len / self.zoom
     }
 
+    #[inline]
     pub fn size(&self) -> (f32, f32) {
         (
             self.canvas.width() as f32 / self.scale(),
@@ -113,6 +131,7 @@ impl<'a> Painter<'a> {
         )
     }
 
+    #[inline]
     pub fn to_px(&self, x: f32, y: f32) -> (f32, f32) {
         (
             (x - self.origin.0) * self.scale(),
@@ -120,14 +139,36 @@ impl<'a> Painter<'a> {
         )
     }
 
+    #[inline]
     pub fn transform(&self) -> Transform {
         let s = self.scale();
         Transform::from_translate(-self.origin.0, -self.origin.1).post_scale(s, s)
     }
 
+    #[inline]
     pub fn transform_shifted(&self, dx: f32, dy: f32) -> Transform {
         let s = self.scale();
         Transform::from_translate(-self.origin.0 + dx, -self.origin.1 + dy).post_scale(s, s)
+    }
+
+    #[inline]
+    pub fn origin(&self) -> (f32, f32) {
+        self.origin
+    }
+
+    #[inline]
+    pub fn icons(&self) -> Option<&Icons> {
+        self.icons
+    }
+
+    #[inline]
+    pub fn split(&mut self) -> (&mut Pixmap, Option<(&mut FontSystem, &mut SwashCache)>) {
+        let canvas = &mut *self.canvas;
+        let fonts = self
+            .fonts
+            .as_mut()
+            .map(|fonts| (&mut *fonts.system, &mut *fonts.cache));
+        (canvas, fonts)
     }
 
     /// paints into another pixmap with the same stuff (icons, fonts, and scale)
@@ -140,13 +181,18 @@ impl<'a> Painter<'a> {
             zoom: self.zoom,
             origin: (0.0, 0.0),
             icons: self.icons,
-            fonts: self.fonts.as_mut().map(|fonts| Fonts {
-                system: &mut *fonts.system,
-                cache: &mut *fonts.cache,
+            fonts: self.fonts.as_mut().map(|fonts| {
+                let line_height = fonts.line_height;
+                Fonts {
+                    system: &mut *fonts.system,
+                    cache: &mut *fonts.cache,
+                    line_height,
+                }
             }),
         }
     }
 
+    #[inline]
     pub fn fill_path(&mut self, path: &Path, color: impl Into<Color>) {
         let mut paint = Paint::default();
         paint.set_color(color.into());
@@ -156,6 +202,7 @@ impl<'a> Painter<'a> {
             .fill_path(path, &paint, FillRule::Winding, transform, None);
     }
 
+    #[inline]
     pub fn stroke_path(&mut self, path: &Path, color: impl Into<Color>, stroke: &Stroke) {
         let mut paint = Paint::default();
         paint.set_color(color.into());
@@ -165,10 +212,12 @@ impl<'a> Painter<'a> {
             .stroke_path(path, &paint, stroke, transform, None);
     }
 
+    #[inline]
     pub fn fill_rounded(&mut self, rect: Rect, radius: f32, color: impl Into<Color>) {
         self.fill_rounded_in(rect, radius, Corners::All, color);
     }
 
+    #[inline]
     pub fn fill_rounded_in(
         &mut self,
         rect: Rect,
@@ -183,6 +232,7 @@ impl<'a> Painter<'a> {
         }
     }
 
+    #[inline]
     pub fn fill_circle(&mut self, cx: f32, cy: f32, r: f32, color: impl Into<Color>) {
         let mut pb = PathBuilder::new();
         pb.push_circle(cx, cy, r);
@@ -192,6 +242,7 @@ impl<'a> Painter<'a> {
     }
 
     /// ignores origin & scale
+    #[inline]
     pub fn draw_pixmap(&mut self, x: i32, y: i32, pixmap: &Pixmap) {
         self.canvas.draw_pixmap(
             x,
@@ -201,91 +252,5 @@ impl<'a> Painter<'a> {
             Transform::identity(),
             None,
         );
-    }
-
-    /// uses sub, since to correclty apply opacity in draws them
-    /// in a separate pixmap, and then apply on it as a whole
-    /// otherwise icons wouldn't be transparent
-    pub fn panel(
-        &mut self,
-        cache: &mut Option<Pixmap>,
-        pos: (f32, f32),
-        size: (f32, f32),
-        opacity: f32,
-        redraw: bool,
-        content: impl FnOnce(&mut Painter),
-    ) {
-        self.panel_in(cache, pos, size, opacity, redraw, Corners::All, content);
-    }
-
-    pub fn restore_above(&mut self, pos: (f32, f32), width: f32, under: Color, over: Color) {
-        let s = self.scale();
-        let (px, py) = self.to_px(pos.0, pos.1);
-        let rows = (stroke::border() * s).ceil();
-        let (x, y) = (px.round(), py.round() - rows);
-        let Some(strip) = Rect::from_xywh(x, y, (width * s).ceil(), rows) else {
-            return;
-        };
-        let mut paint = Paint::default();
-        paint.set_color(under);
-        self.canvas
-            .fill_rect(strip, &paint, Transform::identity(), None);
-        // laid on as a picture, like the panel itself, so the rounding is the same
-        let Some(mut layer) = Pixmap::new(strip.width() as u32, rows as u32) else {
-            return;
-        };
-        layer.fill(over);
-        self.draw_pixmap(x as i32, y as i32, &layer);
-    }
-
-    pub fn panel_in(
-        &mut self,
-        cache: &mut Option<Pixmap>,
-        pos: (f32, f32),
-        size: (f32, f32),
-        opacity: f32,
-        redraw: bool,
-        corners: Corners,
-        content: impl FnOnce(&mut Painter),
-    ) {
-        let s = self.scale();
-        let (px, py) = self.to_px(pos.0, pos.1);
-        // rounding is obligatory to avoid desync and visual glitches
-        let x = px.round();
-        let y = py.round();
-        let (w, h) = size;
-        let (pw, ph) = ((w * s).ceil() as u32, (h * s).ceil() as u32);
-
-        let fresh = cache
-            .as_ref()
-            .is_none_or(|p| p.width() != pw || p.height() != ph);
-        if fresh {
-            *cache = Pixmap::new(pw, ph);
-        }
-        let Some(pixmap) = cache.as_mut() else {
-            return;
-        };
-
-        if fresh || redraw {
-            pixmap.fill(Color::TRANSPARENT);
-            content(&mut self.sub(pixmap));
-        }
-
-        self.canvas.draw_pixmap(
-            x as i32,
-            y as i32,
-            pixmap.as_ref(),
-            &PixmapPaint {
-                opacity,
-                blend_mode: BlendMode::SourceOver,
-                quality: FilterQuality::Nearest,
-            },
-            Transform::identity(),
-            None,
-        );
-
-        // (border follows where the pixmap went after rounding)
-        let (bx, by) = (x / s + self.origin.0, y / s + self.origin.1);
-        self.panel_border_in(bx, by, w, h, radius::panel(), opacity, corners);
     }
 }

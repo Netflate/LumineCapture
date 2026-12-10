@@ -4,9 +4,10 @@ use tiny_skia::{IntRect, Pixmap, Rect};
 use crate::editor::dirty::expand_rect;
 use crate::editor::{DamageZone, EditorState};
 use crate::renderer::blur::{self, Blurred, Style};
-use crate::renderer::paths::normalized_rect;
 use crate::types::{Annotation, AnnotationShape};
 use crate::utils::rects_overlap;
+use shot_ui::Painter;
+use shot_ui::paths::normalized_rect;
 
 // Approach is largely taken from Spectacle (KQuickImageEditor, `Blur::image`)
 // everything below is blurred, older annotations included, once per gesture,
@@ -235,8 +236,12 @@ impl EditorState {
         for other in stack(&self.annotations, &self.pending, at).take(below) {
             if rects_overlap(&other.damage_bbox(false), &region) {
                 crate::renderer::draw_annotation(
-                    &mut crate::renderer::Painter::new(&mut src)
-                        .with_text(&mut self.text.font_system, &mut self.text.swash_cache)
+                    &mut Painter::new(&mut src)
+                        .with_text(
+                            &mut self.text.font_system,
+                            &mut self.text.swash_cache,
+                            crate::theme::font::line_height(),
+                        )
                         .with_origin((origin.0 as f32, origin.1 as f32)),
                     other,
                     false,

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shot-image", "crates/shot-stitch"]
+members = ["crates/shot-image", "crates/shot-stitch", "crates/shot-ui"]
 resolver = "3"
 
 [package]
@@ -72,6 +72,7 @@ toml = "1.1"
 
 # scrolling capture
 shot-image = { path = "crates/shot-image" }
+shot-ui = { path = "crates/shot-ui" }
 shot-stitch = { path = "crates/shot-stitch" }
 
 [features]
@@ -81,9 +82,12 @@ asm = ["ravif/asm"]
 
 # drawing and Wayland glue pass many plain values around, and the Stroke::default()
 # + field tweaks pattern reads better than a struct literal there
-[lints.clippy]
+[workspace.lints.clippy]
 too_many_arguments = "allow"
 field_reassign_with_default = "allow"
+
+[lints]
+workspace = true
 
 # optimize dependencies in dev builds too. ONNX Runtime's glue and image
 # decode/resize are +-2x slower without it; recompiles of this crate are unaffected.

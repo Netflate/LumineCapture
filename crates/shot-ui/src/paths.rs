@@ -1,11 +1,11 @@
-use crate::theme::{Rgba, color, stroke};
+use crate::Rgba;
 
 /// 4/3*(sqrt(2)-1).
 pub const KAPPA: f32 = 0.552_284_8;
 
 use tiny_skia::{Color, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
-use super::Painter;
+use crate::Painter;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Corners {
@@ -167,7 +167,10 @@ pub fn tint_pixmap(pixmap: &mut tiny_skia::Pixmap, color: Rgba) {
         let r = (red as u16 * a as u16 / 255) as u8;
         let g = (green as u16 * a as u16 / 255) as u8;
         let b = (blue as u16 * a as u16 / 255) as u8;
-        *pixel = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, a).unwrap();
+        let Some(tinted) = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, a) else {
+            continue;
+        };
+        *pixel = tinted;
     }
 }
 
@@ -176,75 +179,8 @@ pub fn luminance(color: Color) -> f32 {
     0.299 * color.red() + 0.587 * color.green() + 0.114 * color.blue()
 }
 
-/// Above this a panel is light enough to need a dark border.
-const BORDER_FLIP: f32 = 0.5;
-
-pub fn panel_border_color(bg: Color) -> Color {
-    if luminance(bg) > BORDER_FLIP {
-        color::border_on_light().color()
-    } else {
-        color::border().color()
-    }
-}
-
 impl Painter<'_> {
-    pub fn progress_bar(&mut self, x: f32, y: f32, w: f32, percent: u8) {
-        let h = stroke::progress();
-        let filled = match percent {
-            0 => 0.0,
-            _ => (w * f32::from(percent.min(100)) / 100.0).max(h),
-        };
-        for (width, fill) in [(w, color::track()), (filled, color::active())] {
-            if width <= 0.0 {
-                continue;
-            }
-            if let Some(rect) = Rect::from_xywh(x, y, width, h) {
-                self.fill_rounded(rect, h / 2.0, fill);
-            }
-        }
-    }
-
-    pub fn item_border(
-        &mut self,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        radius: f32,
-        stroke_width: f32,
-        is_hovered: bool,
-        is_selected: bool,
-    ) {
-        let color = if is_selected {
-            color::active().color()
-        } else if is_hovered {
-            color::hover().color()
-        } else {
-            panel_border_color(color::panel().color())
-        };
-        self.inset_border(x, y, w, h, radius, stroke_width, color, Corners::All);
-    }
-
-    pub fn panel_border(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, opacity: f32) {
-        self.panel_border_in(x, y, w, h, radius, opacity, Corners::All);
-    }
-
-    pub fn panel_border_in(
-        &mut self,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        radius: f32,
-        opacity: f32,
-        corners: Corners,
-    ) {
-        let mut color = panel_border_color(color::panel().color());
-        color.set_alpha(color.alpha() * opacity);
-        self.inset_border(x, y, w, h, radius, stroke::border(), color, corners);
-    }
-
-    fn inset_border(
+    pub fn inset_border(
         &mut self,
         x: f32,
         y: f32,
@@ -293,7 +229,7 @@ impl Painter<'_> {
         self.stroke_path(&path, color, &stroke);
     }
 
-    fn hanging_border(
+    pub fn hanging_border(
         &mut self,
         x: f32,
         y: f32,
@@ -343,7 +279,7 @@ impl Painter<'_> {
         y: f32,
         tint: impl Into<Rgba>,
     ) {
-        let Some(rtree) = self.icons.and_then(|icons| icons.get(svg_str)) else {
+        let Some(rtree) = self.icons().and_then(|icons| icons.get(svg_str)) else {
             return;
         };
 
@@ -365,11 +301,5 @@ impl Painter<'_> {
 
         let (px, py) = self.to_px(x, y);
         self.draw_pixmap(px.round() as i32, py.round() as i32, &icon_pixmap);
-    }
-}
-
-impl From<usvg::Color> for Rgba {
-    fn from(c: usvg::Color) -> Self {
-        Rgba(c.red, c.green, c.blue, 255)
     }
 }

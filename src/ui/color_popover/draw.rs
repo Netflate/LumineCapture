@@ -1,7 +1,5 @@
 use crate::config::ColorPicker;
-use crate::renderer::Painter;
-use crate::renderer::paths::rounded_rect_path;
-use crate::renderer::text::TextStyle;
+use crate::renderer::Themed;
 use crate::theme::{color, radius};
 use crate::ui::color_popover::{
     ColorField, ColorPickerPopover, ColorPopoverElement, ColorSquareState, RECENT_LABEL,
@@ -10,6 +8,9 @@ use crate::ui::color_popover::{
     sv_square_origin, swatch_center, swatch_radius,
 };
 use crate::ui::panel::UiPanel;
+use shot_ui::Painter;
+use shot_ui::paths::rounded_rect_path;
+use shot_ui::text::TextStyle;
 use tiny_skia::{
     Color, FillRule, GradientStop, LinearGradient, Mask, Paint, PathBuilder, Pixmap, PixmapPaint,
     Point, Rect, SpreadMode, Stroke, Transform,

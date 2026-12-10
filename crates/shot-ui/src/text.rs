@@ -2,11 +2,9 @@ use cosmic_text::{
     Attrs, Buffer, FontSystem, LayoutGlyph, Metrics, Shaping, Style, SwashCache, SwashContent,
     Weight,
 };
-use tiny_skia::{Color, Paint, Pixmap, PixmapPaint, PremultipliedColorU8, Rect, Transform};
+use tiny_skia::{Color, Pixmap, PixmapPaint, PremultipliedColorU8, Rect, Transform};
 
-use super::Painter;
-use crate::theme::{color, font};
-use crate::ui::text_field::LineEditState;
+use crate::Painter;
 
 const LABEL_CHARS: &str = "0123456789×";
 
@@ -23,8 +21,9 @@ pub fn shape_single_line(
     font_size: f32,
     weight: cosmic_text::Weight,
     style: cosmic_text::Style,
+    line_height: f32,
 ) -> (Buffer, f32, f32) {
-    let line_height = font_size * font::line_height();
+    let line_height = font_size * line_height;
     let mut buffer = Buffer::new(font_system, Metrics::new(font_size, line_height));
 
     buffer.set_size(None, None);
@@ -46,13 +45,19 @@ pub fn shape_single_line(
     (buffer, text_width, text_height)
 }
 
-pub fn measure_line_width(text: &str, font_size: f32, font_system: &mut FontSystem) -> f32 {
+pub fn measure_line_width(
+    text: &str,
+    font_size: f32,
+    font_system: &mut FontSystem,
+    line_height: f32,
+) -> f32 {
     shape_single_line(
         font_system,
         text,
         font_size,
         cosmic_text::Weight::NORMAL,
         cosmic_text::Style::Normal,
+        line_height,
     )
     .1
 }
@@ -73,6 +78,12 @@ pub struct ShapedText {
     glyphs: Vec<LayoutGlyph>,
 }
 
+impl ShapedText {
+    pub fn glyphs(&self) -> &[LayoutGlyph] {
+        &self.glyphs
+    }
+}
+
 pub struct LabelGlyphs {
     size: f32,
     glyphs: Vec<LayoutGlyph>,
@@ -81,13 +92,14 @@ pub struct LabelGlyphs {
 }
 
 impl LabelGlyphs {
-    pub fn new(font_system: &mut FontSystem, size: f32) -> Option<Self> {
+    pub fn new(font_system: &mut FontSystem, size: f32, line_height: f32) -> Option<Self> {
         let (buffer, _, height) = shape_single_line(
             font_system,
             LABEL_CHARS,
             size,
             Weight::NORMAL,
             Style::Normal,
+            line_height,
         );
         let run = buffer.layout_runs().next()?;
         if run.glyphs.len() != LABEL_CHARS.chars().count()
@@ -175,12 +187,13 @@ pub fn measure_text_prefix_width(
     upto_byte: usize,
     font_size: f32,
     font_system: &mut FontSystem,
+    line_height: f32,
 ) -> f32 {
     if upto_byte == 0 || text.is_empty() {
         return 0.0;
     }
 
-    let metrics = Metrics::new(font_size, font_size * font::line_height());
+    let metrics = Metrics::new(font_size, font_size * line_height);
     let mut buffer = Buffer::new_empty(metrics);
     buffer.set_size(None, None);
     buffer.set_text(
@@ -208,8 +221,15 @@ impl Painter<'_> {
             return None;
         }
         let fonts = self.fonts.as_mut()?;
-        let (buffer, width, height) =
-            shape_single_line(fonts.system, text, style.size, style.weight, style.style);
+        let line_height = fonts.line_height;
+        let (buffer, width, height) = shape_single_line(
+            fonts.system,
+            text,
+            style.size,
+            style.weight,
+            style.style,
+            line_height,
+        );
         let run = buffer.layout_runs().next()?;
         Some(ShapedText {
             width,
@@ -249,7 +269,7 @@ impl Painter<'_> {
         color: Color,
     ) {
         let scale = self.scale();
-        let offset = self.origin;
+        let offset = self.origin();
         let Some(fonts) = self.fonts.as_mut() else {
             return;
         };
@@ -299,119 +319,7 @@ impl Painter<'_> {
 
     pub fn measure(&mut self, text: &str, font_size: f32) -> f32 {
         self.fonts.as_mut().map_or(0.0, |fonts| {
-            measure_line_width(text, font_size, fonts.system)
+            measure_line_width(text, font_size, fonts.system, fonts.line_height)
         })
-    }
-
-    // ── common input field stuff ─────────────────────────────────────
-    pub fn input_box(&mut self, rect: Rect, radius: f32) {
-        self.fill_rounded(rect, radius, color::field());
-    }
-
-    fn text_selection(&mut self, rect: Rect, start_x: f32, end_x: f32) {
-        let sel_h = rect.height() * crate::config::get().theme.field_text_height;
-        let sel_y = rect.top() + (rect.height() - sel_h) / 2.0;
-        let Some(sel_rect) = Rect::from_xywh(
-            rect.left() + start_x,
-            sel_y,
-            (end_x - start_x).max(1.0),
-            sel_h,
-        ) else {
-            return;
-        };
-
-        let mut paint = Paint::default();
-        paint.set_color(color::text_selection().color());
-        paint.anti_alias = true;
-        let transform = self.transform();
-        self.canvas.fill_rect(sel_rect, &paint, transform, None);
-    }
-
-    fn text_caret(&mut self, rect: Rect, cursor_x: f32) {
-        let theme = &crate::config::get().theme;
-        let cur_h = rect.height() * theme.field_text_height;
-        let cur_y = rect.top() + (rect.height() - cur_h) / 2.0;
-        let Some(cur_rect) = Rect::from_xywh(
-            (rect.left() + cursor_x).round(),
-            cur_y,
-            theme.caret_width,
-            cur_h,
-        ) else {
-            return;
-        };
-
-        let mut paint = Paint::default();
-        paint.set_color(color::caret().color());
-        paint.anti_alias = false;
-        let transform = self.transform();
-        self.canvas.fill_rect(cur_rect, &paint, transform, None);
-    }
-
-    pub fn line_edit(
-        &mut self,
-        rect: Rect,
-        display_text: &str,
-        editing: Option<&LineEditState>,
-        font_size: f32,
-        text_color: Color,
-        weight: Weight,
-    ) {
-        if let Some(field) = editing
-            && let Some(fonts) = self.fonts.as_mut()
-        {
-            let raw_text = &field.text;
-
-            let selection = field.selection_byte_range().map(|(start_byte, end_byte)| {
-                let sx = measure_text_prefix_width(raw_text, start_byte, font_size, fonts.system);
-                let ex = measure_text_prefix_width(raw_text, end_byte, font_size, fonts.system);
-                (sx, ex)
-            });
-            let cx =
-                measure_text_prefix_width(raw_text, field.cursor_byte(), font_size, fonts.system);
-
-            if let Some((sx, ex)) = selection {
-                self.text_selection(rect, sx, ex);
-            }
-            self.text_caret(rect, cx);
-        }
-
-        if !display_text.is_empty() {
-            self.text(
-                rect,
-                display_text,
-                TextStyle::new(font_size, text_color).weight(weight),
-            );
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn label_glyphs_match_single_line_shaping() {
-        let mut font_system = crate::fonts::bundled();
-        let size = font::label();
-        let glyphs = LabelGlyphs::new(&mut font_system, size).expect("label glyphs");
-        let style = TextStyle::new(size, Color::BLACK);
-        for text in ["1920×1080", "3840×2160"] {
-            let shaped = glyphs.shape(text, style).expect("supported label");
-            let (buffer, width, _) =
-                shape_single_line(&mut font_system, text, size, Weight::NORMAL, Style::Normal);
-            let run = buffer.layout_runs().next().expect("layout run");
-            assert_eq!(shaped.width, width);
-            assert_eq!(
-                shaped
-                    .glyphs
-                    .iter()
-                    .map(|glyph| (glyph.glyph_id, glyph.x))
-                    .collect::<Vec<_>>(),
-                run.glyphs
-                    .iter()
-                    .map(|glyph| (glyph.glyph_id, glyph.x))
-                    .collect::<Vec<_>>()
-            );
-        }
     }
 }

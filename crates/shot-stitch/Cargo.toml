@@ -8,3 +8,6 @@ publish = false
 
 [dependencies]
 shot-image = { path = "../shot-image" }
+
+[lints]
+workspace = true

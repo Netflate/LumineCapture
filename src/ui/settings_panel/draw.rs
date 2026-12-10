@@ -1,10 +1,11 @@
-use crate::renderer::text::TextStyle;
-use crate::renderer::{Corners, Painter};
+use crate::renderer::Themed;
 use crate::theme::{color, font, radius, size, stroke};
 use crate::ui::color_popover::ColorTarget;
 use crate::ui::panel::{PanelItem, UiPanel};
 use crate::ui::settings_panel::{SettingsPanel, SettingsWidget, StepperArrow, ToggleVisual};
 use cosmic_text::FontSystem;
+use shot_ui::text::TextStyle;
+use shot_ui::{Corners, Painter};
 use tiny_skia::{Color, PathBuilder, Rect, Stroke};
 
 pub fn draw_settings_panel(

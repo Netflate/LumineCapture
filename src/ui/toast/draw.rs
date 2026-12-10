@@ -1,9 +1,10 @@
 use tiny_skia::Rect;
 
-use crate::renderer::Painter;
-use crate::renderer::text::TextStyle;
+use crate::renderer::Themed;
 use crate::theme::{font, radius};
 use crate::ui::toast::Toasts;
+use shot_ui::Painter;
+use shot_ui::text::TextStyle;
 /// clip is area of the screen cleared for current frame
 /// draw somewhat transparent toast only if it intersects with clip, otherwise
 /// the background will be drawn oveer the old frame a second time and darken it

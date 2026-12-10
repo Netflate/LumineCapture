@@ -1,9 +1,9 @@
 // client side frame of the editor window, drawn only when the compositor gave none
 // (GNOME): a close button in the header and invisible resize edges around the window
-use crate::renderer::Painter;
-use crate::renderer::text::TextStyle;
 use crate::theme::color;
 use crate::types::{CursorIcon, Edge};
+use shot_ui::Painter;
+use shot_ui::text::TextStyle;
 use tiny_skia::Rect;
 
 pub const CLOSE_SIZE: f32 = 24.0;

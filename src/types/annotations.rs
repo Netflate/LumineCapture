@@ -240,7 +240,7 @@ impl Annotation {
             }
 
             AnnotationShape::Redact { start, end, .. } => {
-                self.bbox = crate::renderer::paths::normalized_rect(*start, *end).unwrap();
+                self.bbox = shot_ui::paths::normalized_rect(*start, *end).unwrap();
             }
 
             AnnotationShape::Pen { points } | AnnotationShape::Highlighter { points, .. } => {

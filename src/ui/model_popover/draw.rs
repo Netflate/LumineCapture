@@ -1,8 +1,7 @@
 use tiny_skia::{Pixmap, Rect};
 
 use crate::ocr::models::{MODELS, ModelStatus};
-use crate::renderer::Painter;
-use crate::renderer::text::TextStyle;
+use crate::renderer::Themed;
 use crate::theme::{Rgba, color, font, radius, stroke};
 use crate::ui::icons;
 use crate::ui::model_popover::{
@@ -10,6 +9,8 @@ use crate::ui::model_popover::{
     row_geom,
 };
 use crate::ui::panel::UiPanel;
+use shot_ui::Painter;
+use shot_ui::text::TextStyle;
 
 const TITLE: &str = "Languages ·";
 const TITLE_ENGLISH: &str = "each includes English";

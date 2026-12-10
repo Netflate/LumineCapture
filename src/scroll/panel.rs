@@ -4,12 +4,13 @@
 
 use tiny_skia::{Pixmap, Rect};
 
-use crate::renderer::Painter;
-use crate::renderer::text::TextStyle;
+use crate::renderer::Themed;
 use crate::scroll::session::ScrollSession;
 use crate::theme::{color, font, radius, size};
 use crate::ui::icons;
 use shot_stitch::Axis;
+use shot_ui::Painter;
+use shot_ui::text::TextStyle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelButton {

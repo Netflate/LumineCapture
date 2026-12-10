@@ -1,19 +1,13 @@
-// Frame building and shared drawing stuff: paths, text, and annotations.
+// Frame building, annotations and theme-aware drawing; primitives live in crates/shot-ui.
 // UI component rendering lives in ui/<component>/draw.rs
 // OCR overlay rendering lives in ocr/draw.rs alongside its state
 
 mod annotations;
 pub mod blur;
-mod painter;
-pub mod paths;
-pub mod text;
 
 pub use annotations::{
     draw_annotation, selection_chrome_pad, shadow_color_for, stroke_pen_segment, visual_pad,
 };
-pub use painter::{Icons, Painter};
-pub use paths::{Corners, rect_bounds, rounded_rect_path, scale_rect};
-pub use text::measure_line_width;
 
 use crate::types::SelectionEdges;
 use crate::types::annotations::Annotation;
@@ -22,15 +16,348 @@ use crate::ui::magnifier::MagnifierState;
 use crate::ui::settings_panel::SettingsPanel;
 use crate::ui::toolbar::Toolbar;
 use cosmic_text::{Editor, FontSystem, SwashCache};
+use shot_ui::paths::{rect_bounds, rounded_rect_path, scale_rect};
+use shot_ui::{Corners, Painter};
 use std::collections::HashMap;
 use tiny_skia::{Color, PathBuilder, Pixmap, Rect, Stroke, Transform};
 use usvg::Tree;
+
+/// Above this a panel is light enough to need a dark border.
+const BORDER_FLIP: f32 = 0.5;
+
+pub fn panel_border_color(bg: Color) -> Color {
+    if shot_ui::paths::luminance(bg) > BORDER_FLIP {
+        crate::theme::color::border_on_light().color()
+    } else {
+        crate::theme::color::border().color()
+    }
+}
+
+pub trait Themed {
+    /// uses sub, since to correclty apply opacity in draws them
+    /// in a separate pixmap, and then apply on it as a whole
+    /// otherwise icons wouldn't be transparent
+    fn panel(
+        &mut self,
+        cache: &mut Option<Pixmap>,
+        pos: (f32, f32),
+        size: (f32, f32),
+        opacity: f32,
+        redraw: bool,
+        content: impl FnOnce(&mut Painter),
+    );
+    fn panel_in(
+        &mut self,
+        cache: &mut Option<Pixmap>,
+        pos: (f32, f32),
+        size: (f32, f32),
+        opacity: f32,
+        redraw: bool,
+        corners: Corners,
+        content: impl FnOnce(&mut Painter),
+    );
+    fn restore_above(&mut self, pos: (f32, f32), width: f32, under: Color, over: Color);
+    fn progress_bar(&mut self, x: f32, y: f32, w: f32, percent: u8);
+    fn item_border(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        stroke_width: f32,
+        is_hovered: bool,
+        is_selected: bool,
+    );
+    fn panel_border(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, opacity: f32);
+    fn panel_border_in(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        opacity: f32,
+        corners: Corners,
+    );
+    // ── common input field stuff ─────────────────────────────────────
+    fn input_box(&mut self, rect: Rect, radius: f32);
+    fn text_selection(&mut self, rect: Rect, start_x: f32, end_x: f32);
+    fn text_caret(&mut self, rect: Rect, cursor_x: f32);
+    fn line_edit(
+        &mut self,
+        rect: Rect,
+        display_text: &str,
+        editing: Option<&crate::ui::text_field::LineEditState>,
+        font_size: f32,
+        text_color: Color,
+        weight: cosmic_text::Weight,
+    );
+}
+
+impl Themed for Painter<'_> {
+    fn panel(
+        &mut self,
+        cache: &mut Option<Pixmap>,
+        pos: (f32, f32),
+        size: (f32, f32),
+        opacity: f32,
+        redraw: bool,
+        content: impl FnOnce(&mut Painter),
+    ) {
+        self.panel_in(cache, pos, size, opacity, redraw, Corners::All, content);
+    }
+
+    fn panel_in(
+        &mut self,
+        cache: &mut Option<Pixmap>,
+        pos: (f32, f32),
+        size: (f32, f32),
+        opacity: f32,
+        redraw: bool,
+        corners: Corners,
+        content: impl FnOnce(&mut Painter),
+    ) {
+        let s = self.scale();
+        let (px, py) = self.to_px(pos.0, pos.1);
+        // rounding is obligatory to avoid desync and visual glitches
+        let x = px.round();
+        let y = py.round();
+        let (w, h) = size;
+        let (pw, ph) = ((w * s).ceil() as u32, (h * s).ceil() as u32);
+
+        let fresh = cache
+            .as_ref()
+            .is_none_or(|p| p.width() != pw || p.height() != ph);
+        if fresh {
+            *cache = Pixmap::new(pw, ph);
+        }
+        let Some(pixmap) = cache.as_mut() else {
+            return;
+        };
+
+        if fresh || redraw {
+            pixmap.fill(Color::TRANSPARENT);
+            content(&mut self.sub(pixmap));
+        }
+
+        self.canvas().draw_pixmap(
+            x as i32,
+            y as i32,
+            pixmap.as_ref(),
+            &tiny_skia::PixmapPaint {
+                opacity,
+                blend_mode: tiny_skia::BlendMode::SourceOver,
+                quality: tiny_skia::FilterQuality::Nearest,
+            },
+            Transform::identity(),
+            None,
+        );
+
+        // (border follows where the pixmap went after rounding)
+        let (bx, by) = (x / s + self.origin().0, y / s + self.origin().1);
+        self.panel_border_in(
+            bx,
+            by,
+            w,
+            h,
+            crate::theme::radius::panel(),
+            opacity,
+            corners,
+        );
+    }
+
+    fn restore_above(&mut self, pos: (f32, f32), width: f32, under: Color, over: Color) {
+        let s = self.scale();
+        let (px, py) = self.to_px(pos.0, pos.1);
+        let rows = (crate::theme::stroke::border() * s).ceil();
+        let (x, y) = (px.round(), py.round() - rows);
+        let Some(strip) = Rect::from_xywh(x, y, (width * s).ceil(), rows) else {
+            return;
+        };
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(under);
+        self.canvas()
+            .fill_rect(strip, &paint, Transform::identity(), None);
+        let Some(mut layer) = Pixmap::new(strip.width() as u32, rows as u32) else {
+            return;
+        };
+        layer.fill(over);
+        // laid on as a picture, like the panel itself, so the rounding is the same
+        self.draw_pixmap(x as i32, y as i32, &layer);
+    }
+
+    fn progress_bar(&mut self, x: f32, y: f32, w: f32, percent: u8) {
+        let h = crate::theme::stroke::progress();
+        let filled = match percent {
+            0 => 0.0,
+            _ => (w * f32::from(percent.min(100)) / 100.0).max(h),
+        };
+        for (width, fill) in [
+            (w, crate::theme::color::track()),
+            (filled, crate::theme::color::active()),
+        ] {
+            if width <= 0.0 {
+                continue;
+            }
+            if let Some(rect) = Rect::from_xywh(x, y, width, h) {
+                self.fill_rounded(rect, h / 2.0, fill);
+            }
+        }
+    }
+
+    fn item_border(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        stroke_width: f32,
+        is_hovered: bool,
+        is_selected: bool,
+    ) {
+        let color = if is_selected {
+            crate::theme::color::active().color()
+        } else if is_hovered {
+            crate::theme::color::hover().color()
+        } else {
+            panel_border_color(crate::theme::color::panel().color())
+        };
+        self.inset_border(x, y, w, h, radius, stroke_width, color, Corners::All);
+    }
+
+    fn panel_border(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32, opacity: f32) {
+        self.panel_border_in(x, y, w, h, radius, opacity, Corners::All);
+    }
+
+    fn panel_border_in(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        opacity: f32,
+        corners: Corners,
+    ) {
+        let mut color = panel_border_color(crate::theme::color::panel().color());
+        color.set_alpha(color.alpha() * opacity);
+        self.inset_border(
+            x,
+            y,
+            w,
+            h,
+            radius,
+            crate::theme::stroke::border(),
+            color,
+            corners,
+        );
+    }
+
+    fn input_box(&mut self, rect: Rect, radius: f32) {
+        self.fill_rounded(rect, radius, crate::theme::color::field());
+    }
+
+    fn text_selection(&mut self, rect: Rect, start_x: f32, end_x: f32) {
+        let sel_h = rect.height() * crate::config::get().theme.field_text_height;
+        let sel_y = rect.top() + (rect.height() - sel_h) / 2.0;
+        let Some(sel_rect) = Rect::from_xywh(
+            rect.left() + start_x,
+            sel_y,
+            (end_x - start_x).max(1.0),
+            sel_h,
+        ) else {
+            return;
+        };
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(crate::theme::color::text_selection().color());
+        paint.anti_alias = true;
+        let transform = self.transform();
+        self.canvas().fill_rect(sel_rect, &paint, transform, None);
+    }
+
+    fn text_caret(&mut self, rect: Rect, cursor_x: f32) {
+        let theme = &crate::config::get().theme;
+        let cur_h = rect.height() * theme.field_text_height;
+        let cur_y = rect.top() + (rect.height() - cur_h) / 2.0;
+        let Some(cur_rect) = Rect::from_xywh(
+            (rect.left() + cursor_x).round(),
+            cur_y,
+            theme.caret_width,
+            cur_h,
+        ) else {
+            return;
+        };
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(crate::theme::color::caret().color());
+        paint.anti_alias = false;
+        let transform = self.transform();
+        self.canvas().fill_rect(cur_rect, &paint, transform, None);
+    }
+
+    fn line_edit(
+        &mut self,
+        rect: Rect,
+        display_text: &str,
+        editing: Option<&crate::ui::text_field::LineEditState>,
+        font_size: f32,
+        text_color: Color,
+        weight: cosmic_text::Weight,
+    ) {
+        let metrics = editing.and_then(|field| {
+            let (_, fonts) = self.split();
+            fonts.map(|(system, _)| {
+                let raw_text = &field.text;
+                let line_height = crate::theme::font::line_height();
+                let selection = field.selection_byte_range().map(|(start_byte, end_byte)| {
+                    let sx = shot_ui::text::measure_text_prefix_width(
+                        raw_text,
+                        start_byte,
+                        font_size,
+                        system,
+                        line_height,
+                    );
+                    let ex = shot_ui::text::measure_text_prefix_width(
+                        raw_text,
+                        end_byte,
+                        font_size,
+                        system,
+                        line_height,
+                    );
+                    (sx, ex)
+                });
+                let cx = shot_ui::text::measure_text_prefix_width(
+                    raw_text,
+                    field.cursor_byte(),
+                    font_size,
+                    system,
+                    line_height,
+                );
+                (selection, cx)
+            })
+        });
+        if let Some((selection, cx)) = metrics {
+            if let Some((sx, ex)) = selection {
+                self.text_selection(rect, sx, ex);
+            }
+            self.text_caret(rect, cx);
+        }
+        if !display_text.is_empty() {
+            self.text(
+                rect,
+                display_text,
+                shot_ui::text::TextStyle::new(font_size, text_color).weight(weight),
+            );
+        }
+    }
+}
 
 pub struct TextContext<'a> {
     pub font_system: &'a mut FontSystem,
     pub swash_cache: &'a mut SwashCache,
     pub editors: &'a mut HashMap<u64, Editor<'static>>,
-    pub label_glyphs: Option<&'a text::LabelGlyphs>,
+    pub label_glyphs: Option<&'a shot_ui::text::LabelGlyphs>,
 }
 
 pub struct RenderRequest<'a> {
@@ -248,7 +575,11 @@ pub fn render_frame(req: &mut RenderRequest) {
         let mut p = Painter::new(req.canvas)
             .with_scale(s)
             .with_zoom(zoom)
-            .with_text(text.font_system, text.swash_cache)
+            .with_text(
+                text.font_system,
+                text.swash_cache,
+                crate::theme::font::line_height(),
+            )
             .with_origin(req.offset);
         if !req.is_pending_selected
             && let crate::types::AnnotationShape::Pen { points } = &pending.shape
@@ -290,7 +621,7 @@ pub fn render_frame(req: &mut RenderRequest) {
                 .or(Rect::from_xywh(0.0, 0.0, screen.0, screen.1));
             for (i, ann) in req.annotations.iter().enumerate().skip(at) {
                 if let crate::types::AnnotationShape::Redact { start, end, .. } = &ann.shape
-                    && let Some(rect) = paths::normalized_rect(*start, *end)
+                    && let Some(rect) = shot_ui::paths::normalized_rect(*start, *end)
                     && let Some(local) = Rect::from_xywh(
                         (rect.x() - req.offset.0) * zoom,
                         (rect.y() - req.offset.1) * zoom,
@@ -328,7 +659,11 @@ pub fn render_frame(req: &mut RenderRequest) {
     }
     if let Some(label) = req.size_label.as_ref() {
         let mut p = Painter::new(req.canvas)
-            .with_text(req.text.font_system, req.text.swash_cache)
+            .with_text(
+                req.text.font_system,
+                req.text.swash_cache,
+                crate::theme::font::line_height(),
+            )
             .with_scale(s);
         draw_clipped_to_dirty(&mut p, dirty_rect, &label.slot, |p| {
             crate::ui::size_label::draw(p, label, req.text.label_glyphs);
@@ -389,7 +724,11 @@ pub fn render_frame(req: &mut RenderRequest) {
     let mut p = Painter::new(req.canvas)
         .with_scale(s)
         .with_icons(req.icons_cache)
-        .with_text(req.text.font_system, req.text.swash_cache);
+        .with_text(
+            req.text.font_system,
+            req.text.swash_cache,
+            crate::theme::font::line_height(),
+        );
 
     if let Some((rect, hovered)) = close {
         crate::ui::window_controls::draw_close(&mut p, rect, hovered);
@@ -806,10 +1145,10 @@ fn dim_hole_corners(canvas: &mut Pixmap, sel: &Rect, edges: Option<&SelectionEdg
         pb.move_to(cx, cy);
         pb.line_to(cx + sx * radius, cy);
         pb.cubic_to(
-            cx + sx * radius * (1.0 - paths::KAPPA),
+            cx + sx * radius * (1.0 - shot_ui::paths::KAPPA),
             cy,
             cx,
-            cy + sy * radius * (1.0 - paths::KAPPA),
+            cy + sy * radius * (1.0 - shot_ui::paths::KAPPA),
             cx,
             cy + sy * radius,
         );
@@ -1001,10 +1340,13 @@ pub fn rebuild_annotations_layer(
     active_text_id: Option<u64>,
     dirty_rect: Option<Rect>,
 ) {
-    let offset = p.origin;
+    let offset = p.origin();
     let s = p.scale();
     let (ui, zoom) = (p.ui_scale(), p.zoom());
-    let (lw, lh) = (p.canvas.width() as f32 / ui, p.canvas.height() as f32 / ui);
+    let (lw, lh) = (
+        p.canvas().width() as f32 / ui,
+        p.canvas().height() as f32 / ui,
+    );
 
     let Some(base_rect) = dirty_rect.or_else(|| Rect::from_xywh(0.0, 0.0, lw, lh)) else {
         return;
@@ -1014,7 +1356,7 @@ pub fn rebuild_annotations_layer(
     };
 
     if dirty_rect.is_none() {
-        clear_rect_transparent(p.canvas, &px_rect);
+        clear_rect_transparent(p.canvas(), &px_rect);
         for ann in annotations {
             // text is always drawn: its bbox comes from the text layout code, not from update_bbox
             if matches!(ann.shape, crate::types::AnnotationShape::Text { .. })
@@ -1026,11 +1368,11 @@ pub fn rebuild_annotations_layer(
         return;
     }
 
-    clear_rect_transparent(p.canvas, &px_rect);
+    clear_rect_transparent(p.canvas(), &px_rect);
 
     // Determine the integer bounds of the dirty rect within the layer.
-    let lw = p.canvas.width();
-    let lh = p.canvas.height();
+    let lw = p.canvas().width();
+    let lh = p.canvas().height();
     let x0 = (px_rect.left().floor() as i32).clamp(0, lw as i32) as u32;
     let y0 = (px_rect.top().floor() as i32).clamp(0, lh as i32) as u32;
     let x1 = (px_rect.right().ceil() as i32).clamp(0, lw as i32) as u32;
@@ -1062,7 +1404,7 @@ pub fn rebuild_annotations_layer(
     }
 
     // Composite the temp pixmap back into the real layer at the correct position.
-    paste(p.canvas, &tmp, x0 as i32, y0 as i32);
+    paste(p.canvas(), &tmp, x0 as i32, y0 as i32);
 }
 
 #[cfg(test)]

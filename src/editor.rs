@@ -8,6 +8,7 @@ pub mod selection_saved;
 pub mod testing;
 
 use cosmic_text::{Editor, FontSystem, SwashCache};
+use shot_ui::Painter;
 use std::collections::HashMap;
 use std::time::Instant;
 use tiny_skia::{Color, PathBuilder, Pixmap, Rect};
@@ -75,7 +76,7 @@ pub struct TextState {
     /// everything not included in Intern font loads up later after launch
     pub system_fonts: Option<std::thread::JoinHandle<cosmic_text::fontdb::Database>>,
     pub swash_cache: SwashCache,
-    pub label_glyphs: Option<crate::renderer::text::LabelGlyphs>,
+    pub label_glyphs: Option<shot_ui::text::LabelGlyphs>,
     pub editors: HashMap<u64, Editor<'static>>,
     pub editing: Option<TextEditState>,
     pub preedit: Option<crate::tools::text::ime::Preedit>,
@@ -403,10 +404,14 @@ impl EditorState {
                 && rects_overlap(&vis, &mon)
             {
                 crate::renderer::draw_annotation(
-                    &mut crate::renderer::Painter::new(&mut self.annotations_layer[i])
+                    &mut Painter::new(&mut self.annotations_layer[i])
                         .with_scale(placement.scale)
                         .with_zoom(zoom)
-                        .with_text(&mut self.text.font_system, &mut self.text.swash_cache)
+                        .with_text(
+                            &mut self.text.font_system,
+                            &mut self.text.swash_cache,
+                            crate::theme::font::line_height(),
+                        )
                         .with_origin(offset),
                     ann,
                     false,
@@ -481,7 +486,7 @@ impl EditorState {
                     && rects_overlap(&vis, &mon)
                 {
                     crate::renderer::stroke_pen_segment(
-                        &mut crate::renderer::Painter::new(&mut self.annotations_layer[i])
+                        &mut Painter::new(&mut self.annotations_layer[i])
                             .with_scale(placement.scale)
                             .with_zoom(zoom)
                             .with_origin(offset),

@@ -1,10 +1,10 @@
 use crate::config::Magnifier;
-use crate::renderer::Painter;
-use crate::renderer::paths::rounded_rect_path;
-use crate::renderer::text::TextStyle;
 use crate::theme::{font, radius};
 use crate::types::Capture;
 use crate::ui::magnifier::{cells, offset, sample_pixel, size, zoom};
+use shot_ui::Painter;
+use shot_ui::paths::rounded_rect_path;
+use shot_ui::text::TextStyle;
 use tiny_skia::{Color, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform};
 
 fn cfg() -> &'static Magnifier {

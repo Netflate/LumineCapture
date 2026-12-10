@@ -23,6 +23,9 @@ use crate::types::{DamageRect, Mode, Outputs, OverlayEvent, SelectionEdges};
 use crate::ui::panel::UiPanel;
 use crate::ui::panel::{AnimatedPanel, panel_to_draw, tick_panel_animation};
 use crate::utils::encode_png;
+use shot_ui::Painter;
+use shot_ui::paths::{rect_bounds, scale_rect};
+use shot_ui::text::LabelGlyphs;
 
 use cosmic_text::SwashCache;
 use std::collections::HashMap;
@@ -515,8 +518,11 @@ fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
         && let Ok(db) = fonts.join()
     {
         crate::fonts::add_system(&mut editor_state.text.font_system, db);
-        editor_state.text.label_glyphs =
-            renderer::text::LabelGlyphs::new(&mut editor_state.text.font_system, font::label());
+        editor_state.text.label_glyphs = LabelGlyphs::new(
+            &mut editor_state.text.font_system,
+            font::label(),
+            font::line_height(),
+        );
         if let Some(glyphs) = editor_state.text.label_glyphs.as_ref() {
             for placement in &editor_state.placements {
                 glyphs.prewarm(
@@ -820,12 +826,13 @@ fn rebuild_layer(editor_state: &mut EditorState, i: usize, frame: &Frame) {
     let origin = editor_state.origin(i);
     let zoom = editor_state.zoom(i);
     let placement = &editor_state.placements[i];
-    let mut painter = renderer::Painter::new(&mut editor_state.annotations_layer[i])
+    let mut painter = Painter::new(&mut editor_state.annotations_layer[i])
         .with_scale(placement.scale)
         .with_zoom(zoom)
         .with_text(
             &mut editor_state.text.font_system,
             &mut editor_state.text.swash_cache,
+            crate::theme::font::line_height(),
         )
         .with_origin(origin);
     let mut rebuild = |area: Option<Rect>| {
@@ -921,8 +928,8 @@ fn render_monitor(
     let scale = editor_state.placements[i].scale;
 
     let damage = dirty_rect.as_ref().and_then(|r| {
-        renderer::rect_bounds(
-            &renderer::scale_rect(r, scale)?,
+        rect_bounds(
+            &scale_rect(r, scale)?,
             editor_state.canvas[i].width(),
             editor_state.canvas[i].height(),
         )
@@ -1135,10 +1142,11 @@ pub(crate) fn render_final(editor_state: &mut EditorState) -> Option<(Vec<u8>, (
             (&scaled, &mut scaled_editors)
         };
         renderer::draw_annotation(
-            &mut renderer::Painter::new(&mut out)
+            &mut Painter::new(&mut out)
                 .with_text(
                     &mut editor_state.text.font_system,
                     &mut editor_state.text.swash_cache,
+                    crate::theme::font::line_height(),
                 )
                 .with_origin(offset),
             ann,

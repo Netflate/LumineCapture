@@ -20,9 +20,11 @@ use usvg::Tree;
 
 use crate::config::OcrLook;
 use crate::ocr::OcrView;
-use crate::renderer::paths::{rect_bounds, rounded_rect_path, scale_rect};
+use crate::renderer::Themed;
 use crate::theme::{Rgba, color};
 use crate::ui::icons;
+use shot_ui::Painter as SharedPainter;
+use shot_ui::paths::{rect_bounds, rounded_rect_path, scale_rect};
 
 fn look() -> &'static OcrLook {
     &crate::config::get().ocr.look
@@ -174,9 +176,9 @@ impl Painter {
         })
     }
 
-    fn shared(&mut self) -> crate::renderer::Painter<'_> {
+    fn shared(&mut self) -> SharedPainter<'_> {
         let s = self.scale;
-        crate::renderer::Painter::new(&mut self.buf)
+        SharedPainter::new(&mut self.buf)
             .with_scale(s)
             .with_origin((self.origin.0 / s, self.origin.1 / s))
     }

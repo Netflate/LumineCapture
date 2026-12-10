@@ -42,11 +42,12 @@ use crate::backend::wayland::keysym;
 use crate::backend::wayland::utils::input::wheel_clicks;
 use crate::edit::{Picture, TOUCHPAD_ZOOM, ZOOM_STEP, step_zoom};
 use crate::keys::{self, Action, Mods};
-use crate::renderer::Painter;
-use crate::renderer::paths::rounded_rect_path;
+use crate::renderer::Themed;
 use crate::theme::radius;
 use crate::types::Finish;
 use crate::utils::{copy_swizzled, premultiply};
+use shot_ui::Painter;
+use shot_ui::paths::rounded_rect_path;
 
 const BTN_LEFT: u32 = 0x110;
 const APP_ID: &str = "lumine-pin";

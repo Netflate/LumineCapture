@@ -191,8 +191,12 @@ impl Toasts {
     }
 
     fn push(&mut self, kind: ToastKind, text: Cow<'static, str>, font_system: &mut FontSystem) {
-        let text_width =
-            crate::renderer::measure_line_width(&text, crate::theme::font::label(), font_system);
+        let text_width = shot_ui::text::measure_line_width(
+            &text,
+            crate::theme::font::label(),
+            font_system,
+            crate::theme::font::line_height(),
+        );
         if let Some(toast) = self.items.iter_mut().find(|t| t.kind == kind) {
             toast.closing = false;
             toast.shown_at = Instant::now();

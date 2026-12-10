@@ -1744,6 +1744,7 @@ dependencies = [
  "serde_json",
  "shot-image",
  "shot-stitch",
+ "shot-ui",
  "smithay-client-toolkit",
  "strum",
  "sys-locale",
@@ -3107,6 +3108,17 @@ name = "shot-stitch"
 version = "0.1.0"
 dependencies = [
  "shot-image",
+]
+
+[[package]]
+name = "shot-ui"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "resvg",
+ "serde",
+ "tiny-skia",
+ "usvg",
 ]
 
 [[package]]

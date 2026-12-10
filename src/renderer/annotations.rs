@@ -1,9 +1,8 @@
-use super::Painter;
-use super::paths::{luminance, normalized_rect, oval_path, rect_bounds, scale_rect};
-use super::text::shape_single_line;
-use crate::renderer::paths::KAPPA;
 use crate::tools::text::render_text_annotation;
 use crate::types::annotations::{Annotation, AnnotationShape, arrow_head};
+use shot_ui::Painter;
+use shot_ui::paths::{KAPPA, luminance, normalized_rect, oval_path, rect_bounds, scale_rect};
+use shot_ui::text::shape_single_line;
 
 use cosmic_text::Editor;
 use std::collections::HashMap;
@@ -85,12 +84,12 @@ fn stroke_segment_with_shadow(
             layer_paint.set_color(layer_color);
             layer_paint.anti_alias = true;
 
-            p.canvas
+            p.canvas()
                 .stroke_path(path, &layer_paint, &layer_stroke, shadow_transform, None);
         }
     }
 
-    p.canvas.stroke_path(path, paint, stroke, transform, None);
+    p.canvas().stroke_path(path, paint, stroke, transform, None);
 }
 
 pub fn draw_annotation(
@@ -155,7 +154,8 @@ pub fn draw_annotation(
                     pixelate: *pixelate,
                 };
                 let scale = p.scale();
-                super::blur::draw(p.canvas, rect, style, blurs.get(&ann.id), p.origin, scale);
+                let origin = p.origin();
+                super::blur::draw(p.canvas(), rect, style, blurs.get(&ann.id), origin, scale);
             }
         }
         AnnotationShape::Highlighter { points, flat_ends } => {
@@ -164,17 +164,18 @@ pub fn draw_annotation(
         AnnotationShape::Text { .. } => {
             let is_editing = active_text_id == Some(ann.id);
             let (scale, ui_scale) = (p.scale(), p.ui_scale());
-            if let Some(fonts) = p.fonts.as_mut() {
-                let editor =
-                    crate::tools::text::ensure_text_editor(ann, text_editors, fonts.system);
-                let mut pixmap_mut = p.canvas.as_mut();
+            let origin = p.origin();
+            let (canvas, fonts) = p.split();
+            if let Some((system, cache)) = fonts {
+                let editor = crate::tools::text::ensure_text_editor(ann, text_editors, system);
+                let mut pixmap_mut = canvas.as_mut();
                 render_text_annotation(
                     ann,
                     editor,
-                    fonts.system,
-                    fonts.cache,
+                    system,
+                    cache,
                     &mut pixmap_mut,
-                    p.origin,
+                    origin,
                     scale,
                     ui_scale,
                     is_editing,
@@ -388,7 +389,7 @@ fn fill_with_shadow(p: &mut Painter, path: &tiny_skia::Path, color: Color, shado
     let mut shadow_paint = Paint::default();
     shadow_paint.set_color(shadow_color);
     shadow_paint.anti_alias = true;
-    p.canvas.fill_path(
+    p.canvas().fill_path(
         path,
         &shadow_paint,
         FillRule::Winding,
@@ -399,7 +400,7 @@ fn fill_with_shadow(p: &mut Painter, path: &tiny_skia::Path, color: Color, shado
     let mut paint = Paint::default();
     paint.set_color(color);
     paint.anti_alias = true;
-    p.canvas
+    p.canvas()
         .fill_path(path, &paint, FillRule::Winding, transform, None);
 }
 
@@ -519,10 +520,10 @@ fn draw_pen(
     stroke.line_join = LineJoin::Round;
 
     // draw halo first
-    p.canvas
+    p.canvas()
         .stroke_path(&path, &halo_paint, &halo_stroke, transform, None);
     // then normal stroke
-    p.canvas
+    p.canvas()
         .stroke_path(&path, &paint, &stroke, transform, None);
 }
 
@@ -575,11 +576,12 @@ fn stroke_highlighter(
         _ => None,
     };
     let Some(&(x, y)) = round_end else {
-        p.canvas.stroke_path(path, &paint, &stroke, transform, None);
+        p.canvas()
+            .stroke_path(path, &paint, &stroke, transform, None);
         return;
     };
 
-    let (cw, ch) = (p.canvas.width(), p.canvas.height());
+    let (cw, ch) = (p.canvas().width(), p.canvas().height());
     let (Some(mut mask), Some(outline), Some(dot), Some(rect)) = (
         Mask::new(cw, ch),
         path.stroke(&stroke, p.scale()),
@@ -590,7 +592,7 @@ fn stroke_highlighter(
     };
     mask.fill_path(&outline, FillRule::Winding, true, transform);
     mask.fill_path(&dot, FillRule::Winding, true, transform);
-    p.canvas
+    p.canvas()
         .fill_rect(rect, &paint, Transform::identity(), Some(&mask));
 }
 
@@ -602,7 +604,7 @@ pub fn draw_highlighter_live(
     stroke_width: f32,
     dirty: Option<&Rect>,
 ) {
-    let (cw, ch) = (p.canvas.width(), p.canvas.height());
+    let (cw, ch) = (p.canvas().width(), p.canvas().height());
     let s = p.scale();
     let Some((x, y, w, h)) = dirty
         .and_then(|r| scale_rect(r, p.ui_scale()))
@@ -615,7 +617,7 @@ pub fn draw_highlighter_live(
         return;
     };
 
-    let origin = (p.origin.0 + x as f32 / s, p.origin.1 + y as f32 / s);
+    let origin = (p.origin().0 + x as f32 / s, p.origin().1 + y as f32 / s);
     let pad = stroke_width / 2.0 + 1.0;
     let clip = Rect::from_xywh(
         origin.0 - pad,
@@ -653,7 +655,8 @@ pub fn stroke_pen_segment(
     stroke.line_cap = LineCap::Round;
     stroke.line_join = LineJoin::Round;
 
-    p.canvas.stroke_path(path, &paint, &stroke, transform, None);
+    p.canvas()
+        .stroke_path(path, &paint, &stroke, transform, None);
 }
 
 pub fn draw_pen_active_tail(
@@ -860,27 +863,27 @@ fn draw_numerated_arrow(
         pb.close();
 
         if let Some(path) = pb.finish() {
-            p.canvas.fill_path(
+            p.canvas().fill_path(
                 &path,
                 &shadow_paint,
                 FillRule::Winding,
                 shadow_transform,
                 None,
             );
-            p.canvas
+            p.canvas()
                 .fill_path(&path, &fill_paint, FillRule::Winding, transform, None);
         }
     }
 
     if let Some(circle) = oval_path(start.0, start.1, circle_radius, circle_radius) {
-        p.canvas.fill_path(
+        p.canvas().fill_path(
             &circle,
             &shadow_paint,
             FillRule::Winding,
             shadow_transform,
             None,
         );
-        p.canvas
+        p.canvas()
             .fill_path(&circle, &fill_paint, FillRule::Winding, transform, None);
     }
 
@@ -893,15 +896,17 @@ fn draw_numerated_arrow(
         cosmic_text::Weight::NORMAL
     };
 
-    let Some(fonts) = p.fonts.as_mut() else {
+    let (_, fonts) = p.split();
+    let Some((system, _)) = fonts else {
         return;
     };
     let (buffer, text_width, text_height) = shape_single_line(
-        fonts.system,
+        system,
         &number.to_string(),
         font_size,
         weight,
         cosmic_text::Style::Normal,
+        crate::theme::font::line_height(),
     );
 
     let text_pos = (start.0 - text_width / 2.0, start.1 - text_height / 2.0);

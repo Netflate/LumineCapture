@@ -12,7 +12,6 @@ use wayland_client::Connection;
 use crate::backend::ScreenOverlay;
 use crate::editor::EditorState;
 use crate::editor::dirty::{expand_rect, is_dirty, mark_dirty};
-use crate::renderer::Painter;
 use crate::scroll::locate;
 use crate::scroll::panel::{self, PanelButton};
 use crate::scroll::state::{Locate, Snapshot, fill_live, inside};
@@ -22,6 +21,7 @@ use crate::tools::selection::global_selection_to_local;
 use crate::types::{Mode, Outputs};
 use crate::ui::toolbar::{ToolbarButton, ToolbarItem};
 use crate::utils::rects_overlap;
+use shot_ui::Painter;
 
 pub async fn start(
     conn: &Connection,
@@ -555,6 +555,7 @@ pub fn draw_panel(editor_state: &mut EditorState, monitor_idx: usize, dirty: Opt
             .with_text(
                 &mut editor_state.text.font_system,
                 &mut editor_state.text.swash_cache,
+                crate::theme::font::line_height(),
             ),
         &mut scroll.session,
         &scroll.layout,
@@ -590,6 +591,7 @@ pub fn render_final(editor_state: &mut EditorState) -> Option<(Vec<u8>, (i32, i3
                 .with_text(
                     &mut editor_state.text.font_system,
                     &mut editor_state.text.swash_cache,
+                    crate::theme::font::line_height(),
                 )
                 .with_origin(origin),
             ann,

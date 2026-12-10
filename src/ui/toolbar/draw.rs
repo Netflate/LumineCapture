@@ -1,9 +1,10 @@
-use crate::renderer::{Corners, Painter};
+use crate::renderer::Themed;
 use crate::theme::{radius, size};
 use crate::ui::icons::{get_svg_for_finish, get_svg_for_tool};
 use crate::ui::panel::PanelItem;
 use crate::ui::panel::UiPanel;
 use crate::ui::toolbar::{Attached, Toolbar, ToolbarButton, ToolbarItem};
+use shot_ui::{Corners, Painter};
 use tiny_skia::Rect;
 
 pub fn draw_toolbar(p: &mut Painter, toolbar: &mut Toolbar) {

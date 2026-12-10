@@ -172,7 +172,7 @@ impl<'de> Deserialize<'de> for ThemeColor {
         if s.trim().is_empty() {
             return Ok(Self(None));
         }
-        parse_rgba(&s)
+        Rgba::parse(&s)
             .map(|c| Self(Some(c)))
             .map_err(serde::de::Error::custom)
     }
@@ -184,28 +184,6 @@ impl Serialize for ThemeColor {
             Some(color) => color.serialize(s),
             None => s.serialize_str(""),
         }
-    }
-}
-
-fn parse_rgba(s: &str) -> Result<Rgba, String> {
-    Rgba::parse_hex(s).ok_or_else(|| format!("invalid color {s:?}, expected #RRGGBB or #RRGGBBAA"))
-}
-
-impl<'de> Deserialize<'de> for Rgba {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        parse_rgba(&String::deserialize(d)?).map_err(serde::de::Error::custom)
-    }
-}
-
-impl Serialize for Rgba {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let Rgba(r, g, b, a) = *self;
-        let hex = if a == 255 {
-            format!("#{r:02X}{g:02X}{b:02X}")
-        } else {
-            format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
-        };
-        s.serialize_str(&hex)
     }
 }
 
