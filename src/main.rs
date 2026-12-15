@@ -5,6 +5,7 @@ pub mod config;
 pub mod edit;
 pub mod editor;
 pub mod fonts;
+pub mod i18n;
 pub mod interaction;
 pub mod keys;
 pub mod logging;
@@ -189,16 +190,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .into_iter()
         .map(|s| s.into_string().unwrap_or_default());
     // supplementary processes start before initializing Tokio to avoid inheriting the runtime or its worker threads
-    match args.next().as_deref() {
+    let command = args.next();
+    let process = match command.as_deref() {
+        Some(clipboard::DAEMON_ARG) => logging::Process::Clipboard,
+        Some(pin::PIN_ARG) => logging::Process::Pin,
+        Some(edit::EDIT_ARG) => logging::Process::Edit,
+        Some(ocr::daemon::DAEMON_ARG) => logging::Process::OcrDaemon,
+        Some(other) => usage_error(format!("unknown argument {other:?}")),
+        None => logging::Process::Overlay,
+    };
+    init_process(process);
+    match command.as_deref() {
         // wayland clipboard requires the source process to stay alive to serve data.
         // we spawn a short-lived daemon so clipboard managers can fetch the capture
         Some(clipboard::DAEMON_ARG) => {
-            logging::init(logging::Process::Clipboard);
             clipboard::daemon::cli(args);
             Ok(())
         }
         Some(pin::PIN_ARG) => {
-            logging::init(logging::Process::Pin);
             let result = pin::cli(args);
             if let Err(e) = &result {
                 log::error!("pin failed: {e}");
@@ -207,20 +216,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             result
         }
         Some(edit::EDIT_ARG) => {
-            logging::init(logging::Process::Edit);
             let result = edit::cli(args, launch);
             if let Err(e) = &result {
                 log::error!("editor failed: {e}");
             }
             result
         }
-        Some(ocr::daemon::DAEMON_ARG) => {
-            logging::init(logging::Process::OcrDaemon);
-            ocr::daemon::cli(args)
-        }
+        Some(ocr::daemon::DAEMON_ARG) => ocr::daemon::cli(args),
         Some(other) => usage_error(format!("unknown argument {other:?}")),
         None => tokio::runtime::Runtime::new()?.block_on(async {
-            logging::init(logging::Process::Overlay);
             let result = match wayland_client::Connection::connect_to_env() {
                 Ok(conn) => app::run(conn, launch).await,
                 Err(e) => Err(format!("can't connect to Wayland: {e}").into()),
@@ -231,6 +235,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             result
         }),
+    }
+}
+
+fn init_process(process: logging::Process) {
+    logging::init(process);
+    if process != logging::Process::Clipboard {
+        i18n::init();
     }
 }
 

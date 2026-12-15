@@ -97,10 +97,16 @@ pub fn end_pick_once(state: &mut EditorState, dirty_mask: &mut u32) {
 pub fn copy_value(state: &mut EditorState, field: ValueField, color: Color) {
     let text = field.text(color);
     let message = match crate::utils::copy_to_clipboard(&text) {
-        Ok(()) => format!("Copied {text}"),
+        Ok(()) => crate::i18n::format_message(
+            crate::i18n::tr(crate::i18n::keys::COLOR_COPIED_VALUE),
+            &[("value", &text)],
+        ),
         Err(e) => {
             log::warn!("eyedropper: can't copy: {e}");
-            format!("Couldn't copy: {e}")
+            crate::i18n::format_message(
+                crate::i18n::tr(crate::i18n::keys::COLOR_COPY_ERROR),
+                &[("error", &e.to_string())],
+            )
         }
     };
     state

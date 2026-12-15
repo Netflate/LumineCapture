@@ -515,6 +515,8 @@ fn poll_background_work(editor_state: &mut EditorState, dirty_mask: &mut u32) {
         && let Ok(db) = fonts.join()
     {
         crate::fonts::add_system(&mut editor_state.text.font_system, db);
+        editor_state.settings_panel.invalidate_measurements();
+        panels::settings::update_settings_panel(editor_state, dirty_mask);
         editor_state.text.label_glyphs =
             renderer::text::LabelGlyphs::new(&mut editor_state.text.font_system, font::label());
         if let Some(glyphs) = editor_state.text.label_glyphs.as_ref() {

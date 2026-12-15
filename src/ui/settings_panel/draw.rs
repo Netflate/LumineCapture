@@ -78,7 +78,7 @@ fn draw_settings_content(
     let text_color = cfg.text.get().color();
 
     for (index, item) in panel.widgets.iter().enumerate() {
-        let item_w = item.size();
+        let item_w = panel.item_width(index);
         let is_hovered = panel.hovered == Some(index);
         let is_selected = panel.selected == Some(index);
 
@@ -155,7 +155,7 @@ fn draw_settings_content(
                 {
                     p.text(
                         text_rect,
-                        label,
+                        panel.label_text(index, label),
                         TextStyle::new(font::label(), text_color).center(),
                     );
                 }
@@ -185,6 +185,10 @@ fn draw_settings_content(
                     item_w,
                     item_h,
                     visual,
+                    match visual {
+                        ToggleVisual::Checkbox { label } => Some(panel.label_text(index, label)),
+                        _ => None,
+                    },
                     field.icon_size(),
                     is_on,
                     is_hovered,
@@ -195,7 +199,7 @@ fn draw_settings_content(
                 if let Some(label_rect) = Rect::from_xywh(current_x, item_y, item_w, item_h) {
                     p.text(
                         label_rect,
-                        text,
+                        panel.label_text(index, text),
                         TextStyle::new(font::label(), text_color).center(),
                     );
                 }
@@ -259,7 +263,7 @@ fn draw_download(p: &mut Painter, x: f32, y: f32, w: f32, h: f32, percent: u8, t
     if let Some(label) = Rect::from_xywh(x, y, label_w, h) {
         p.text(
             label,
-            "Downloading",
+            crate::i18n::tr(crate::i18n::keys::GENERAL_DOWNLOADING),
             TextStyle::new(font::label(), text_color),
         );
     }
@@ -483,6 +487,7 @@ fn draw_toggle(
     w: f32,
     h: f32,
     visual: &ToggleVisual,
+    label_text: Option<&str>,
     icon_size: f32,
     is_on: bool,
     is_hovered: bool,
@@ -521,7 +526,11 @@ fn draw_toggle(
             if let Some(label_rect) =
                 Rect::from_xywh(x, y, (w - box_size - cfg.checkbox_gap).max(0.0), h)
             {
-                p.text(label_rect, label, TextStyle::new(font::label(), text_color));
+                p.text(
+                    label_rect,
+                    label_text.unwrap_or(label),
+                    TextStyle::new(font::label(), text_color),
+                );
             }
 
             p.item_border(

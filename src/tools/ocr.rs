@@ -586,7 +586,10 @@ pub fn model_ready(state: &mut EditorState, idx: usize, dirty_mask: &mut u32) {
 }
 
 pub fn model_failed(state: &mut EditorState, idx: usize, err: &str) {
-    error!("ocr: failed to download {}: {err}", MODELS[idx].name);
+    error!(
+        "ocr: failed to download {}: {err}",
+        crate::i18n::tr(MODELS[idx].name_key)
+    );
     if state.selected_tool == Tool::Ocr {
         state
             .toasts

@@ -46,8 +46,8 @@ impl Prep {
 
 pub struct Model {
     pub id: &'static str,
-    pub name: &'static str,
-    pub note: &'static str,
+    pub name_key: &'static str,
+    pub note_key: &'static str,
     pub recognizer: Asset,
     pub dict: Asset,
     pub prep: Prep,
@@ -63,8 +63,8 @@ pub const DETECTOR: Asset = Asset {
 pub const MODELS: &[Model] = &[
     Model {
         id: "latin",
-        name: "Latin",
-        note: "English, French, German and etc",
+        name_key: crate::i18n::keys::MODEL_LATIN_NAME,
+        note_key: crate::i18n::keys::MODEL_LATIN_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "latin_pp-ocrv5_mobile_rec.onnx",
@@ -81,8 +81,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "cyrillic",
-        name: "Cyrillic",
-        note: "Russian, Ukrainian, Bulgarian",
+        name_key: crate::i18n::keys::MODEL_CYRILLIC_NAME,
+        note_key: crate::i18n::keys::MODEL_CYRILLIC_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "cyrillic_pp-ocrv5_mobile_rec.onnx",
@@ -99,8 +99,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "chinese",
-        name: "Chinese & Japanese",
-        note: "Hanzi, kanji and kana",
+        name_key: crate::i18n::keys::MODEL_CHINESE_NAME,
+        note_key: crate::i18n::keys::MODEL_CHINESE_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "pp-ocrv5_mobile_rec.onnx",
@@ -117,8 +117,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "korean",
-        name: "Korean",
-        note: "Hangul",
+        name_key: crate::i18n::keys::MODEL_KOREAN_NAME,
+        note_key: crate::i18n::keys::MODEL_KOREAN_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "korean_pp-ocrv5_mobile_rec.onnx",
@@ -135,8 +135,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "arabic",
-        name: "Arabic",
-        note: "Arabic, Persian, Urdu",
+        name_key: crate::i18n::keys::MODEL_ARABIC_NAME,
+        note_key: crate::i18n::keys::MODEL_ARABIC_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "arabic_pp-ocrv5_mobile_rec.onnx",
@@ -153,8 +153,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "devanagari",
-        name: "Devanagari",
-        note: "Hindi, Marathi, Nepali",
+        name_key: crate::i18n::keys::MODEL_DEVANAGARI_NAME,
+        note_key: crate::i18n::keys::MODEL_DEVANAGARI_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "devanagari_pp-ocrv5_mobile_rec.onnx",
@@ -171,8 +171,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "telugu",
-        name: "Telugu",
-        note: "Telugu script",
+        name_key: crate::i18n::keys::MODEL_TELUGU_NAME,
+        note_key: crate::i18n::keys::MODEL_TELUGU_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "te_pp-ocrv5_mobile_rec.onnx",
@@ -189,8 +189,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "tamil",
-        name: "Tamil",
-        note: "Tamil script",
+        name_key: crate::i18n::keys::MODEL_TAMIL_NAME,
+        note_key: crate::i18n::keys::MODEL_TAMIL_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "ta_pp-ocrv5_mobile_rec.onnx",
@@ -207,8 +207,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "thai",
-        name: "Thai",
-        note: "Thai script",
+        name_key: crate::i18n::keys::MODEL_THAI_NAME,
+        note_key: crate::i18n::keys::MODEL_THAI_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "th_pp-ocrv5_mobile_rec.onnx",
@@ -225,8 +225,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "greek",
-        name: "Greek",
-        note: "Greek script",
+        name_key: crate::i18n::keys::MODEL_GREEK_NAME,
+        note_key: crate::i18n::keys::MODEL_GREEK_NOTE,
         prep: Prep::NONE,
         recognizer: Asset {
             file: "el_pp-ocrv5_mobile_rec.onnx",
@@ -243,8 +243,8 @@ pub const MODELS: &[Model] = &[
     },
     Model {
         id: "hebrew",
-        name: "Hebrew",
-        note: "Community model, slower than the rest",
+        name_key: crate::i18n::keys::MODEL_HEBREW_NAME,
+        note_key: crate::i18n::keys::MODEL_HEBREW_NOTE,
         prep: Prep {
             stretch: Some(Stretch {
                 factor: 1.6,

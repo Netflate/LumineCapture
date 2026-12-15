@@ -63,13 +63,15 @@ pub fn update_settings_panel(editor_state: &mut EditorState, dirty_mask: &mut u3
     };
 
     let new_widgets = match new_source {
-        SettingsSource::OcrScanning => OCR_SCANNING_WIDGETS,
-        SettingsSource::OcrNoModel { downloading: false } => OCR_NO_MODEL_WIDGETS,
-        SettingsSource::OcrAwaiting { downloading: false } => OCR_AWAITING_WIDGETS,
-        SettingsSource::OcrAwaiting { downloading: true } => OCR_AWAITING_DOWNLOADING_WIDGETS,
-        SettingsSource::OcrNoModel { downloading: true } => OCR_DOWNLOADING_WIDGETS,
-        SettingsSource::OcrResult { downloading: false } => OCR_WIDGETS,
-        SettingsSource::OcrResult { downloading: true } => OCR_WIDGETS_DOWNLOADING,
+        SettingsSource::OcrScanning => OCR_SCANNING_WIDGETS.as_slice(),
+        SettingsSource::OcrNoModel { downloading: false } => OCR_NO_MODEL_WIDGETS.as_slice(),
+        SettingsSource::OcrAwaiting { downloading: false } => OCR_AWAITING_WIDGETS.as_slice(),
+        SettingsSource::OcrAwaiting { downloading: true } => {
+            OCR_AWAITING_DOWNLOADING_WIDGETS.as_slice()
+        }
+        SettingsSource::OcrNoModel { downloading: true } => OCR_DOWNLOADING_WIDGETS.as_slice(),
+        SettingsSource::OcrResult { downloading: false } => OCR_WIDGETS.as_slice(),
+        SettingsSource::OcrResult { downloading: true } => OCR_WIDGETS_DOWNLOADING.as_slice(),
         SettingsSource::Annotation(_) => selected_ann.map_or(&[][..], widgets_for_annotation),
         SettingsSource::Tool(tool) => widgets_for_tool(tool),
     };
@@ -81,8 +83,22 @@ pub fn update_settings_panel(editor_state: &mut EditorState, dirty_mask: &mut u3
     if source_changed {
         editor_state.settings_panel.widgets = new_widgets;
         editor_state.settings_panel.active_source = Some(new_source);
-        editor_state.settings_panel.size.0 = editor_state.settings_panel.width();
         editor_state.settings_panel.fields.values.clear();
+    }
+    let available_width = editor_state.placements[editor_state.toolbar.monitor_idx]
+        .size
+        .0
+        .max(1) as f32;
+    let measurements_changed =
+        source_changed || editor_state.settings_panel.available_width != available_width;
+    if measurements_changed {
+        editor_state
+            .settings_panel
+            .measure_items(&mut editor_state.text.font_system);
+        editor_state
+            .settings_panel
+            .fit_to_width(available_width, &mut editor_state.text.font_system);
+        editor_state.settings_panel.size.0 = editor_state.settings_panel.width();
     }
 
     let widgets = editor_state.settings_panel.widgets;
@@ -162,7 +178,7 @@ pub fn update_settings_panel(editor_state: &mut EditorState, dirty_mask: &mut u3
         &mut editor_state.settings_panel,
         old_rect,
         old_monitor,
-        source_changed || download_changed,
+        measurements_changed || download_changed,
         &mut editor_state.damage_rects,
         dirty_mask,
     );
@@ -752,6 +768,21 @@ fn format_stepper_number(v: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invalidating_font_measurements_recalculates_panel() {
+        let mut editor = crate::editor::testing::editor(false);
+        editor.selected_tool = Tool::Eyedropper;
+        let mut dirty = 0;
+        update_settings_panel(&mut editor, &mut dirty);
+        assert!(!editor.settings_panel.item_widths.is_empty());
+        let measured = editor.settings_panel.item_widths[0];
+        editor.settings_panel.item_widths[0] = 9999.0;
+        editor.settings_panel.invalidate_measurements();
+        update_settings_panel(&mut editor, &mut dirty);
+        assert_eq!(editor.settings_panel.item_widths[0], measured);
+        assert!(editor.settings_panel.dirty);
+    }
 
     #[test]
     fn whole_values_move_by_a_step() {
