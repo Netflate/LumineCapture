@@ -1,0 +1,104 @@
+# Interface translations. Missing entries fall back to English.
+
+[ocr]
+hint_select = "Drag over the text, or press Enter to read it all"
+hint_model = "Choose a language model to use OCR"
+download_failed = "Couldn't download the language, check the connection"
+read_failed = "Couldn't read this area"
+no_text_here = "No text found here"
+hint_new_area = "Drag a new box to read another area"
+reading = "Reading text..."
+scan_all = "Scan all"
+
+[color]
+copied_value = "Copied {value}"
+copy_error = "Couldn't copy: {error}"
+hint_pick = "Click anywhere to pick a color"
+
+[general]
+copied = "Copied"
+clipboard_failed = "Couldn't copy to the clipboard"
+downloading = "Downloading"
+waiting = "Waiting"
+failed = "Failed"
+
+[scroll]
+select_area = "Select the area to scroll-capture first"
+
+[tools]
+outline = "Outline"
+fill = "Fill"
+
+[models]
+title = "Languages ·"
+english_included = "each includes English"
+choose = "Choose a model to use OCR"
+recommended = "Recommended for your system"
+
+[model.latin]
+name = "Latin"
+note = "English, French, German and etc"
+
+[model.cyrillic]
+name = "Cyrillic"
+note = "Russian, Ukrainian, Bulgarian"
+
+[model.chinese]
+name = "Chinese & Japanese"
+note = "Hanzi, kanji and kana"
+
+[model.korean]
+name = "Korean"
+note = "Hangul"
+
+[model.arabic]
+name = "Arabic"
+note = "Arabic, Persian, Urdu"
+
+[model.devanagari]
+name = "Devanagari"
+note = "Hindi, Marathi, Nepali"
+
+[model.telugu]
+name = "Telugu"
+note = "Telugu script"
+
+[model.tamil]
+name = "Tamil"
+note = "Tamil script"
+
+[model.thai]
+name = "Thai"
+note = "Thai script"
+
+[model.greek]
+name = "Greek"
+note = "Greek script"
+
+[model.hebrew]
+name = "Hebrew"
+note = "Community model, slower than the rest"
+
+[notice]
+saved = "Screenshot saved"
+copied = "Screenshot copied"
+png_saved = "Saved as PNG"
+pinned = "Screenshot pinned"
+capture_failed = "Screenshot failed"
+text_copied = "Text copied"
+text_primary = "Text ready to paste with the middle click"
+no_text = "No text found"
+color_copied = "Color copied"
+color_primary = "Color ready to paste with the middle click"
+save_failed = "Couldn't save the screenshot"
+copy_failed = "Couldn't copy the screenshot"
+pin_failed = "Couldn't pin the screenshot"
+stdout_failed = "Couldn't write to stdout"
+text_failed = "Couldn't read the text"
+text_copy_failed = "Couldn't copy the text"
+webp_size = "WebP can't hold images over 16383 px"
+also_saved = "Also saved to {path}"
+pin_zoom = "Scroll to zoom, Ctrl+Scroll for opacity"
+pin_controls = "{copy} copies, {close} closes"
+pin_focus = "Click the pin first, keys and Ctrl reach only the focused window"
+pin_oversized = "\nBigger than the screen, the pin may break and act unpredictably"

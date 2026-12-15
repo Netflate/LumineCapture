@@ -54,60 +54,123 @@ impl<'a> Notice<'a> {
         let mut png = None;
         let (summary, body, error, file) = match self {
             Notice::Saved(path) => (
-                "Screenshot saved",
+                crate::i18n::tr(crate::i18n::keys::NOTICE_SAVED),
                 path.display().to_string(),
                 false,
                 Some(path),
             ),
             Notice::Copied(Some(path), _) => (
-                "Screenshot copied",
-                format!("Also saved to {}", path.display()),
+                crate::i18n::tr(crate::i18n::keys::NOTICE_COPIED),
+                crate::i18n::format_message(
+                    crate::i18n::tr(crate::i18n::keys::NOTICE_ALSO_SAVED),
+                    &[("path", &path.display().to_string())],
+                ),
                 false,
                 Some(path),
             ),
             Notice::Copied(None, shot) => {
                 png = shot;
-                ("Screenshot copied", String::new(), false, None)
+                (
+                    crate::i18n::tr(crate::i18n::keys::NOTICE_COPIED),
+                    String::new(),
+                    false,
+                    None,
+                )
             }
             Notice::WebpTooBig => (
-                "Saved as PNG",
-                "WebP can't hold images over 16383 px".into(),
+                crate::i18n::tr(crate::i18n::keys::NOTICE_PNG_SAVED),
+                crate::i18n::tr(crate::i18n::keys::NOTICE_WEBP_SIZE).into(),
                 false,
                 None,
             ),
-            Notice::SaveFailed(e) => ("Couldn't save the screenshot", e, true, None),
-            Notice::CopyFailed(e) => ("Couldn't copy the screenshot", e, true, None),
+            Notice::SaveFailed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_SAVE_FAILED),
+                e,
+                true,
+                None,
+            ),
+            Notice::CopyFailed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_COPY_FAILED),
+                e,
+                true,
+                None,
+            ),
             Notice::Pinned { copy, close, big } => {
                 let mut body = format!(
-                    "Scroll to zoom, Ctrl+Scroll for opacity\n\
-                     {copy} copies, {close} closes\n\
-                     Click the pin first, keys and Ctrl reach only the focused window"
+                    "{}\n{}\n{}",
+                    crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_ZOOM),
+                    crate::i18n::format_message(
+                        crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_CONTROLS),
+                        &[("copy", &copy), ("close", &close)]
+                    ),
+                    crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_FOCUS),
                 );
                 if big {
-                    body.push_str(
-                        "\nBigger than the screen, the pin may break and act unpredictably",
-                    );
+                    body.push_str(crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_OVERSIZED));
                 }
-                ("Screenshot pinned", body, false, None)
+                (
+                    crate::i18n::tr(crate::i18n::keys::NOTICE_PINNED),
+                    body,
+                    false,
+                    None,
+                )
             }
-            Notice::PinFailed(e) => ("Couldn't pin the screenshot", e, true, None),
-            Notice::StdoutFailed(e) => ("Couldn't write to stdout", e, true, None),
-            Notice::Failed(e) => ("Screenshot failed", e, true, None),
-            Notice::TextCopied(text) => ("Text copied", preview(&text), false, None),
-            Notice::TextInPrimary(text) => (
-                "Text ready to paste with the middle click",
+            Notice::PinFailed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_FAILED),
+                e,
+                true,
+                None,
+            ),
+            Notice::StdoutFailed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_STDOUT_FAILED),
+                e,
+                true,
+                None,
+            ),
+            Notice::Failed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_CAPTURE_FAILED),
+                e,
+                true,
+                None,
+            ),
+            Notice::TextCopied(text) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_TEXT_COPIED),
                 preview(&text),
                 false,
                 None,
             ),
-            Notice::NoText => ("No text found", String::new(), false, None),
-            Notice::TextFailed(e) => ("Couldn't read the text", e, true, None),
-            Notice::TextCopyFailed(e) => ("Couldn't copy the text", e, true, None),
-            Notice::ColorCopied(hex, rgb) => {
-                ("Color copied", format!("{hex} · rgb({rgb})"), false, None)
-            }
+            Notice::TextInPrimary(text) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_TEXT_PRIMARY),
+                preview(&text),
+                false,
+                None,
+            ),
+            Notice::NoText => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_NO_TEXT),
+                String::new(),
+                false,
+                None,
+            ),
+            Notice::TextFailed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_TEXT_FAILED),
+                e,
+                true,
+                None,
+            ),
+            Notice::TextCopyFailed(e) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_TEXT_COPY_FAILED),
+                e,
+                true,
+                None,
+            ),
+            Notice::ColorCopied(hex, rgb) => (
+                crate::i18n::tr(crate::i18n::keys::NOTICE_COLOR_COPIED),
+                format!("{hex} · rgb({rgb})"),
+                false,
+                None,
+            ),
             Notice::ColorInPrimary(hex, rgb) => (
-                "Color ready to paste with the middle click",
+                crate::i18n::tr(crate::i18n::keys::NOTICE_COLOR_PRIMARY),
                 format!("{hex} · rgb({rgb})"),
                 false,
                 None,
@@ -191,13 +254,19 @@ mod tests {
     #[test]
     fn pinned_lists_the_controls() {
         let n = pinned(false);
-        assert_eq!(n.summary, "Screenshot pinned");
+        assert_eq!(n.summary, crate::i18n::tr(crate::i18n::keys::NOTICE_PINNED));
         assert!(!n.error && n.file.is_none() && n.png.is_none());
         assert_eq!(
             n.body,
-            "Scroll to zoom, Ctrl+Scroll for opacity\n\
-             Ctrl+C copies, Escape closes\n\
-             Click the pin first, keys and Ctrl reach only the focused window"
+            format!(
+                "{}\n{}\n{}",
+                crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_ZOOM),
+                crate::i18n::format_message(
+                    crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_CONTROLS),
+                    &[("copy", "Ctrl+C"), ("close", "Escape")]
+                ),
+                crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_FOCUS)
+            )
         );
     }
 
@@ -207,7 +276,7 @@ mod tests {
         assert!(n.body.starts_with(&pinned(false).body));
         assert!(
             n.body
-                .ends_with("\nBigger than the screen, the pin may break and act unpredictably")
+                .ends_with(crate::i18n::tr(crate::i18n::keys::NOTICE_PIN_OVERSIZED))
         );
     }
 }

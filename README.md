@@ -325,6 +325,28 @@ diff <(lumine-capture --print-default-config) ~/.config/LumineCapture/config.tom
 
 Deleting a line, or the whole file, brings back the default.
 
+### Interface language
+
+`[general] language` defaults to `"auto"`, which uses the system locale. Set it to
+`"en"`, `"ru"`, or another language code to select an interface language explicitly.
+English and Russian translations are embedded from `locales/`.
+
+To add a language or override individual translations, create
+`~/.config/LumineCapture/locales/<language>.toml` (or use `$XDG_CONFIG_HOME`
+instead of `~/.config`). For example, `ru.toml` may contain:
+
+```toml
+[ocr]
+scan_all = "Распознать весь текст"
+```
+
+Custom strings take precedence over embedded strings. Missing strings fall back to
+custom English, embedded English, then the key itself. Locale variants such as
+`zh_Hant_TW.UTF-8` use `zh-Hant-TW.toml`, then `zh-Hant.toml` and `zh.toml`.
+Files are read at startup and never
+modified by the application; restart after editing. Malformed files are ignored
+and reported in the log. The interface language does not change the OCR model.
+
 ## AI policy & Contributing
 
 Most of the code was written by hand, except for OCR, it's noticeably AI-assisted and planned to be improved & rewritten in the future. Otherwise, AI is used for research, debugging and finding gaps in optimization & speed.

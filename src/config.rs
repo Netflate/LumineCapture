@@ -237,6 +237,7 @@ impl Serialize for Outputs {
 // ==========================================
 
 section!(General {
+    language: String = "auto".into(),
     to: Outputs = Outputs {
         copy: true,
         save: true,
@@ -751,6 +752,9 @@ pub const TEMPLATE: &str = r##"# LumineCapture config.
 # Useful, important options will be moved to the GUI later on.
 
 [general]
+# Interface language: auto (system), en, ru, or a language with a custom catalog.
+language = "auto"
+
 # What happens to every screenshot, on top of what you choose in the editor:
 # e.g. with to = "s" copying also saves the file.
 # Finishing without an explicit choice (Enter, a double click on the selection,

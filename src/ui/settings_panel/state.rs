@@ -8,9 +8,11 @@ use crate::ui::color_popover::ColorTarget;
 use crate::ui::panel::{HoverablePanel, PanelItem, UiPanel};
 use crate::ui::text_field::CursorInit;
 use crate::ui::text_field::{TextFieldGroup, is_stepper_char};
+use cosmic_text::FontSystem;
 use tiny_skia::{Pixmap, Rect};
 
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,6 +162,58 @@ impl ToggleField {
     }
 }
 
+// These descriptions contain displayed text, resolved once after localization starts.
+static TEXT_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        SettingsWidget::ColorSwatch(ColorTarget::Main),
+        SettingsWidget::Separator,
+        SettingsWidget::Stepper {
+            label: "",
+            range: StepperRange::Font,
+            unit: "px",
+        },
+        SettingsWidget::Separator,
+        SettingsWidget::Toggle {
+            visual: ToggleVisual::Icon {
+                svg: crate::ui::icons::BOLD,
+            },
+            field: ToggleField::Bold,
+        },
+        SettingsWidget::Toggle {
+            visual: ToggleVisual::Icon {
+                svg: crate::ui::icons::ITALIC,
+            },
+            field: ToggleField::Italic,
+        },
+        SettingsWidget::Separator,
+        SettingsWidget::Toggle {
+            visual: ToggleVisual::Checkbox {
+                label: crate::i18n::tr(crate::i18n::keys::TOOLS_OUTLINE),
+            },
+            field: ToggleField::Outline,
+        },
+        SettingsWidget::ColorSwatch(ColorTarget::Outline),
+    ]
+});
+static SHAPE_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        SettingsWidget::ColorSwatch(ColorTarget::Main),
+        SettingsWidget::Separator,
+        SettingsWidget::Stepper {
+            label: "",
+            range: StepperRange::Stroke,
+            unit: "px",
+        },
+        SettingsWidget::Separator,
+        SettingsWidget::Toggle {
+            visual: ToggleVisual::Checkbox {
+                label: crate::i18n::tr(crate::i18n::keys::TOOLS_FILL),
+            },
+            field: ToggleField::Fill,
+        },
+    ]
+});
+
 pub fn widgets_for_tool(tool: Tool) -> &'static [SettingsWidget] {
     match tool {
         Tool::Pen | Tool::Highlighter | Tool::Line | Tool::Arrow | Tool::NumeratedArrow => &[
@@ -171,48 +225,8 @@ pub fn widgets_for_tool(tool: Tool) -> &'static [SettingsWidget] {
                 unit: "px",
             },
         ],
-        Tool::Text => &[
-            SettingsWidget::ColorSwatch(ColorTarget::Main),
-            SettingsWidget::Separator,
-            SettingsWidget::Stepper {
-                label: "",
-                range: StepperRange::Font,
-                unit: "px",
-            },
-            SettingsWidget::Separator,
-            SettingsWidget::Toggle {
-                visual: ToggleVisual::Icon {
-                    svg: crate::ui::icons::BOLD,
-                },
-                field: ToggleField::Bold,
-            },
-            SettingsWidget::Toggle {
-                visual: ToggleVisual::Icon {
-                    svg: crate::ui::icons::ITALIC,
-                },
-                field: ToggleField::Italic,
-            },
-            SettingsWidget::Separator,
-            SettingsWidget::Toggle {
-                visual: ToggleVisual::Checkbox { label: "Outline" },
-                field: ToggleField::Outline,
-            },
-            SettingsWidget::ColorSwatch(ColorTarget::Outline),
-        ],
-        Tool::Rectangle | Tool::Circle => &[
-            SettingsWidget::ColorSwatch(ColorTarget::Main),
-            SettingsWidget::Separator,
-            SettingsWidget::Stepper {
-                label: "",
-                range: StepperRange::Stroke,
-                unit: "px",
-            },
-            SettingsWidget::Separator,
-            SettingsWidget::Toggle {
-                visual: ToggleVisual::Checkbox { label: "Fill" },
-                field: ToggleField::Fill,
-            },
-        ],
+        Tool::Text => TEXT_WIDGETS.as_slice(),
+        Tool::Rectangle | Tool::Circle => SHAPE_WIDGETS.as_slice(),
         Tool::Redact => &[
             SettingsWidget::Stepper {
                 label: "",
@@ -233,74 +247,89 @@ pub fn widgets_for_tool(tool: Tool) -> &'static [SettingsWidget] {
                 field: ToggleField::Pixelate(true),
             },
         ],
-        Tool::Eyedropper => EYEDROPPER_WIDGETS,
-        Tool::Ocr => OCR_WIDGETS,
+        Tool::Eyedropper => EYEDROPPER_WIDGETS.as_slice(),
+        Tool::Ocr => OCR_WIDGETS.as_slice(),
         _ => &[],
     }
 }
 
-pub const EYEDROPPER_WIDGETS: &[SettingsWidget] = &[
-    SettingsWidget::Value {
-        field: ValueField::Hex,
-    },
-    SettingsWidget::Value {
-        field: ValueField::Rgb,
-    },
-    SettingsWidget::Separator,
-    SettingsWidget::Label("Click anywhere to pick a color"),
-];
+pub static EYEDROPPER_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        SettingsWidget::Value {
+            field: ValueField::Hex,
+        },
+        SettingsWidget::Value {
+            field: ValueField::Rgb,
+        },
+        SettingsWidget::Separator,
+        SettingsWidget::Label(crate::i18n::tr(crate::i18n::keys::COLOR_HINT_PICK)),
+    ]
+});
 
 /// What the panel offers once text has been read. The hint is the answer to
 /// "how do I read something else": dragging on empty space inside the tool
 /// boxes out a new region - on this screen or any other - and reads it on
 /// release, so nothing has to be re-picked from the toolbar.
-pub const OCR_WIDGETS: &[SettingsWidget] = &[
-    OCR_LANGUAGES,
-    SettingsWidget::Separator,
-    OCR_RESCAN,
-    OCR_COPY_ALL,
-    SettingsWidget::Separator,
-    SettingsWidget::Label("Drag a new box to read another area"),
-];
+pub static OCR_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        OCR_LANGUAGES,
+        SettingsWidget::Separator,
+        OCR_RESCAN,
+        OCR_COPY_ALL,
+        SettingsWidget::Separator,
+        SettingsWidget::Label(crate::i18n::tr(crate::i18n::keys::OCR_HINT_NEW_AREA)),
+    ]
+});
 
 /// when downloading
-pub const OCR_WIDGETS_DOWNLOADING: &[SettingsWidget] = &[
-    OCR_LANGUAGES,
-    SettingsWidget::Separator,
-    OCR_RESCAN,
-    OCR_COPY_ALL,
-    SettingsWidget::Separator,
-    SettingsWidget::Download,
-];
+pub static OCR_WIDGETS_DOWNLOADING: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        OCR_LANGUAGES,
+        SettingsWidget::Separator,
+        OCR_RESCAN,
+        OCR_COPY_ALL,
+        SettingsWidget::Separator,
+        SettingsWidget::Download,
+    ]
+});
 
 /// Shown while the worker thread is busy; the progress badge sits over the
 /// region itself, this just keeps the panel from advertising dead buttons.
-pub const OCR_SCANNING_WIDGETS: &[SettingsWidget] = &[
-    OCR_LANGUAGES,
-    SettingsWidget::Separator,
-    SettingsWidget::Label("Reading text..."),
-];
+pub static OCR_SCANNING_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        OCR_LANGUAGES,
+        SettingsWidget::Separator,
+        SettingsWidget::Label(crate::i18n::tr(crate::i18n::keys::OCR_READING)),
+    ]
+});
 
-pub const OCR_AWAITING_WIDGETS: &[SettingsWidget] = &[OCR_LANGUAGES, OCR_SCAN_ALL];
+pub static OCR_AWAITING_WIDGETS: LazyLock<Vec<SettingsWidget>> =
+    LazyLock::new(|| vec![OCR_LANGUAGES, ocr_scan_all()]);
 
-pub const OCR_AWAITING_DOWNLOADING_WIDGETS: &[SettingsWidget] = &[
-    OCR_LANGUAGES,
-    OCR_SCAN_ALL,
-    SettingsWidget::Separator,
-    SettingsWidget::Download,
-];
+pub static OCR_AWAITING_DOWNLOADING_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        OCR_LANGUAGES,
+        ocr_scan_all(),
+        SettingsWidget::Separator,
+        SettingsWidget::Download,
+    ]
+});
 
-pub const OCR_NO_MODEL_WIDGETS: &[SettingsWidget] = &[
-    OCR_LANGUAGES,
-    SettingsWidget::Separator,
-    SettingsWidget::Label("Choose a language model to use OCR"),
-];
+pub static OCR_NO_MODEL_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        OCR_LANGUAGES,
+        SettingsWidget::Separator,
+        SettingsWidget::Label(crate::i18n::tr(crate::i18n::keys::OCR_HINT_MODEL)),
+    ]
+});
 
-pub const OCR_DOWNLOADING_WIDGETS: &[SettingsWidget] = &[
-    OCR_LANGUAGES,
-    SettingsWidget::Separator,
-    SettingsWidget::Download,
-];
+pub static OCR_DOWNLOADING_WIDGETS: LazyLock<Vec<SettingsWidget>> = LazyLock::new(|| {
+    vec![
+        OCR_LANGUAGES,
+        SettingsWidget::Separator,
+        SettingsWidget::Download,
+    ]
+});
 
 const OCR_LANGUAGES: SettingsWidget = SettingsWidget::Action {
     action: SettingsAction::OcrLanguages,
@@ -312,11 +341,13 @@ const OCR_RESCAN: SettingsWidget = SettingsWidget::Action {
     svg: crate::ui::icons::RETRY,
 };
 
-const OCR_SCAN_ALL: SettingsWidget = SettingsWidget::LabeledAction {
-    action: SettingsAction::OcrScanAll,
-    svg: crate::ui::icons::OCR,
-    label: "Scan all",
-};
+fn ocr_scan_all() -> SettingsWidget {
+    SettingsWidget::LabeledAction {
+        action: SettingsAction::OcrScanAll,
+        svg: crate::ui::icons::OCR,
+        label: crate::i18n::tr(crate::i18n::keys::OCR_SCAN_ALL),
+    }
+}
 
 const OCR_COPY_ALL: SettingsWidget = SettingsWidget::Action {
     action: SettingsAction::OcrCopyAll,
@@ -354,7 +385,9 @@ impl PanelItem for SettingsWidget {
             SettingsWidget::Toggle { visual, .. } => match visual {
                 ToggleVisual::Icon { .. } => cfg.icon_button_size,
                 ToggleVisual::Checkbox { label } => {
-                    cfg.checkbox_size + cfg.checkbox_gap + label.len() as f32 * cfg.char_width
+                    cfg.checkbox_size
+                        + cfg.checkbox_gap
+                        + label.chars().count() as f32 * cfg.char_width
                 }
             },
             SettingsWidget::Label(text) => {
@@ -392,6 +425,9 @@ pub fn height() -> f32 {
 
 pub struct SettingsPanel {
     pub widgets: &'static [SettingsWidget],
+    pub item_widths: Vec<f32>,
+    pub fitted_labels: Vec<Option<String>>,
+    pub available_width: f32,
     pub active_source: Option<SettingsSource>,
     pub position: (f32, f32),
     pub render_pos: (f32, f32),
@@ -435,6 +471,9 @@ impl SettingsPanel {
     pub fn new() -> Self {
         Self {
             widgets: &[],
+            item_widths: Vec::new(),
+            fitted_labels: Vec::new(),
+            available_width: 0.0,
             active_source: None,
             position: (0.0, 0.0),
             render_pos: (0.0, 0.0),
@@ -457,6 +496,95 @@ impl SettingsPanel {
         }
     }
 
+    /// Measure translated labels once when the panel contents change.
+    pub fn measure_items(&mut self, fonts: &mut FontSystem) {
+        let cfg = &crate::config::get().settings_panel;
+        self.item_widths = self
+            .widgets
+            .iter()
+            .map(|widget| {
+                let (key, extra) = match widget {
+                    SettingsWidget::LabeledAction { label, .. } => (
+                        *label,
+                        cfg.labeled_padding * 2.0 + cfg.labeled_icon_size + cfg.labeled_gap,
+                    ),
+                    SettingsWidget::Toggle {
+                        visual: ToggleVisual::Checkbox { label },
+                        ..
+                    } => (*label, cfg.checkbox_size + cfg.checkbox_gap),
+                    SettingsWidget::Label(key) => (*key, cfg.label_padding),
+                    _ => return widget.size(),
+                };
+                crate::renderer::measure_line_width(key, crate::theme::font::label(), fonts).ceil()
+                    + extra
+            })
+            .collect();
+    }
+
+    /// Shorten translated text when needed, preserving icons and hit targets.
+    pub fn fit_to_width(&mut self, available: f32, fonts: &mut FontSystem) {
+        self.available_width = available;
+        self.fitted_labels = vec![None; self.widgets.len()];
+        let mut excess = (self.width() - available).max(0.0);
+        let cfg = &crate::config::get().settings_panel;
+        // Hints are shortened first, keeping button text whenever possible.
+        for hints_first in [true, false] {
+            for (index, widget) in self.widgets.iter().enumerate() {
+                if excess <= 0.0 {
+                    return;
+                }
+                let (key, extra, is_hint) = match widget {
+                    SettingsWidget::Label(key) => (*key, cfg.label_padding, true),
+                    SettingsWidget::LabeledAction { label, .. } => (
+                        *label,
+                        cfg.labeled_padding * 2.0 + cfg.labeled_icon_size + cfg.labeled_gap,
+                        false,
+                    ),
+                    SettingsWidget::Toggle {
+                        visual: ToggleVisual::Checkbox { label },
+                        ..
+                    } => (*label, cfg.checkbox_size + cfg.checkbox_gap, false),
+                    _ => continue,
+                };
+                if is_hint != hints_first {
+                    continue;
+                }
+                let original_width = self.item_widths[index];
+                let target = (original_width - excess).max(extra);
+                let fitted = ellipsize(key, (target - extra).max(0.0), fonts);
+                let width = crate::renderer::measure_line_width(
+                    &fitted,
+                    crate::theme::font::label(),
+                    fonts,
+                )
+                .ceil()
+                    + extra;
+                self.item_widths[index] = width.min(original_width);
+                excess = (excess - (original_width - self.item_widths[index])).max(0.0);
+                self.fitted_labels[index] = Some(fitted);
+            }
+        }
+    }
+
+    /// Force a new measurement when font fallback or the monitor changes.
+    pub fn invalidate_measurements(&mut self) {
+        self.available_width = 0.0;
+    }
+
+    pub fn label_text<'a>(&'a self, index: usize, key: &'a str) -> &'a str {
+        self.fitted_labels
+            .get(index)
+            .and_then(Option::as_deref)
+            .unwrap_or(key)
+    }
+
+    pub fn item_width(&self, index: usize) -> f32 {
+        self.item_widths
+            .get(index)
+            .copied()
+            .unwrap_or_else(|| self.widgets[index].size())
+    }
+
     pub fn hit_test(&self, local: (f64, f64)) -> (bool, Option<usize>) {
         let Some(rect) = self.rect() else {
             return (false, None);
@@ -470,7 +598,7 @@ impl SettingsPanel {
 
         let mut current_x = rect.left() + size::padding();
         for (idx, widget) in self.widgets.iter().enumerate() {
-            let w = widget.size();
+            let w = self.item_width(idx);
             let right = current_x + w;
             if px >= current_x && px <= right {
                 return if widget.is_button() {
@@ -496,7 +624,7 @@ impl SettingsPanel {
 
         let mut current_x = rect.left() + size::padding();
         for (idx, widget) in self.widgets.iter().enumerate() {
-            let w = widget.size();
+            let w = self.item_width(idx);
             if idx == widget_idx {
                 return Some((current_x, item_y, w, item_h));
             }
@@ -576,7 +704,7 @@ impl SettingsPanel {
             if idx == widget_idx {
                 return Some(current_x + size::padding());
             }
-            current_x += widget.size() + widget.trailing_padding();
+            current_x += self.item_width(idx) + widget.trailing_padding();
         }
         None
     }
@@ -627,6 +755,15 @@ impl UiPanel for SettingsPanel {
     fn padding(&self) -> f32 {
         size::padding()
     }
+    fn width(&self) -> f32 {
+        self.padding() * 2.0
+            + self
+                .widgets
+                .iter()
+                .enumerate()
+                .map(|(index, widget)| self.item_width(index) + widget.trailing_padding())
+                .sum::<f32>()
+    }
     fn monitor_idx(&self) -> usize {
         self.monitor_idx
     }
@@ -666,11 +803,14 @@ impl HoverablePanel for SettingsPanel {
 
 pub fn compute_settings_placement(editor_state: &EditorState) -> ((f32, f32), usize) {
     let tb = &editor_state.toolbar;
+    let available_width = editor_state.placements[tb.monitor_idx].size.0 as f32;
+    let x = panel_x(
+        tb.render_pos.0,
+        editor_state.settings_panel.size.0,
+        available_width,
+    );
     if editor_state.sheet.is_some() {
-        return (
-            (tb.render_pos.0, tb.render_pos.1 + tb.size.1),
-            tb.monitor_idx,
-        );
+        return ((x, tb.render_pos.1 + tb.size.1), tb.monitor_idx);
     }
     let panel_h = editor_state.settings_panel.size.1;
     let tb_h = tb.size.1;
@@ -679,7 +819,7 @@ pub fn compute_settings_placement(editor_state: &EditorState) -> ((f32, f32), us
     let margin = size::margin();
     let is_above = (target_y - panel_h - margin) >= 0.0;
 
-    let (render_x, render_y) = tb.render_pos;
+    let render_y = tb.render_pos.1;
 
     let y = if is_above {
         render_y - panel_h - margin
@@ -687,5 +827,193 @@ pub fn compute_settings_placement(editor_state: &EditorState) -> ((f32, f32), us
         render_y + tb_h + margin
     };
 
-    ((render_x, y), tb.monitor_idx)
+    ((x, y), tb.monitor_idx)
+}
+
+fn ellipsize(text: &str, width: f32, fonts: &mut FontSystem) -> String {
+    let measure = |text: &str, fonts: &mut FontSystem| {
+        crate::renderer::measure_line_width(text, crate::theme::font::label(), fonts)
+    };
+    if measure(text, fonts) <= width {
+        return text.to_owned();
+    }
+    let mut result = String::new();
+    if measure("…", fonts) > width {
+        return result;
+    }
+    for ch in text.chars() {
+        result.push(ch);
+        if measure(&format!("{result}…"), fonts) > width {
+            result.pop();
+            break;
+        }
+    }
+    result.push('…');
+    result
+}
+
+/// Keep a panel that fits on the monitor within its horizontal bounds.
+fn panel_x(x: f32, panel_width: f32, available_width: f32) -> f32 {
+    x.clamp(0.0, (available_width - panel_width).max(0.0))
+}
+
+#[cfg(test)]
+mod localization_tests {
+    use super::*;
+
+    #[test]
+    fn widgets_receive_translated_text() {
+        const CHILD: &str = "LUMINE_I18N_WIDGET_TEST";
+        if std::env::var_os(CHILD).is_some() {
+            crate::config::init(None, |config| config.general.language = "ru".into());
+            crate::i18n::init();
+            assert!(widgets_for_tool(Tool::Text).iter().any(|widget| matches!(
+                widget,
+                SettingsWidget::Toggle {
+                    visual: ToggleVisual::Checkbox {
+                        label: "Контур"
+                    },
+                    ..
+                }
+            )));
+            assert!(OCR_WIDGETS.iter().any(|widget| matches!(
+                widget,
+                SettingsWidget::Label("Выделите другую область для распознавания")
+            )));
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("lumine-widget-i18n-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "ui::settings_panel::state::localization_tests::widgets_receive_translated_text",
+            ])
+            .env(CHILD, "1")
+            .env("XDG_CONFIG_HOME", &dir)
+            .status()
+            .unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(status.success());
+    }
+
+    #[test]
+    fn placement_stays_within_monitor() {
+        assert_eq!(panel_x(980.0, 320.0, 1200.0), 880.0);
+        assert_eq!(panel_x(-15.0, 320.0, 1200.0), 0.0);
+        assert_eq!(panel_x(30.0, 1400.0, 1200.0), 0.0);
+    }
+
+    #[test]
+    fn long_button_and_checkbox_labels_fit_and_remain_clickable() {
+        static WIDGETS: &[SettingsWidget] = &[
+            SettingsWidget::LabeledAction {
+                action: SettingsAction::OcrScanAll,
+                svg: crate::ui::icons::OCR,
+                label: "An exceptionally long translated button label that does not fit",
+            },
+            SettingsWidget::Toggle {
+                visual: ToggleVisual::Checkbox {
+                    label: "A very long translated checkbox label",
+                },
+                field: ToggleField::Fill,
+            },
+        ];
+        let mut fonts = crate::fonts::bundled();
+        let mut panel = SettingsPanel::new();
+        panel.widgets = WIDGETS;
+        panel.measure_items(&mut fonts);
+        panel.fit_to_width(240.0, &mut fonts);
+        panel.size.0 = panel.width();
+        panel.visible = true;
+        assert!(panel.width() <= 240.0);
+        assert_ne!(
+            panel.label_text(0, ""),
+            "An exceptionally long translated button label that does not fit"
+        );
+        let first = size::padding() + panel.item_width(0) / 2.0;
+        let second = size::padding()
+            + panel.item_width(0)
+            + WIDGETS[0].trailing_padding()
+            + panel.item_width(1) / 2.0;
+        assert_eq!(
+            panel.hit_test((first as f64, (height() / 2.0) as f64)),
+            (true, Some(0))
+        );
+        assert_eq!(
+            panel.hit_test((second as f64, (height() / 2.0) as f64)),
+            (true, Some(1))
+        );
+        panel.widgets = &WIDGETS[..1];
+        panel.measure_items(&mut fonts);
+        panel.fit_to_width(150.0, &mut fonts);
+        assert!(panel.width() <= 150.0);
+        assert!(panel.label_text(0, "").ends_with('…'));
+        panel.widgets = &WIDGETS[1..];
+        panel.measure_items(&mut fonts);
+        panel.fit_to_width(120.0, &mut fonts);
+        assert!(panel.width() <= 120.0);
+        assert!(panel.label_text(0, "").ends_with('…'));
+    }
+
+    #[test]
+    fn hints_are_shortened_before_button_text() {
+        static WIDGETS: &[SettingsWidget] = &[
+            SettingsWidget::Label("A very long informational hint which can be shortened"),
+            SettingsWidget::LabeledAction {
+                action: SettingsAction::OcrScanAll,
+                svg: crate::ui::icons::OCR,
+                label: "Scan all",
+            },
+        ];
+        let mut fonts = crate::fonts::bundled();
+        let mut panel = SettingsPanel::new();
+        panel.widgets = WIDGETS;
+        panel.measure_items(&mut fonts);
+        let button_width = panel.item_width(1);
+        let available = panel.width() - 70.0;
+        panel.fit_to_width(available, &mut fonts);
+        assert!(panel.label_text(0, "").ends_with('…'));
+        assert_eq!(panel.item_width(1), button_width);
+    }
+
+    #[test]
+    fn label_width_covers_shaped_text() {
+        static WIDGETS: &[SettingsWidget] = &[
+            SettingsWidget::Label("Выделите другую область для распознавания"),
+            SettingsWidget::LabeledAction {
+                action: SettingsAction::OcrScanAll,
+                svg: crate::ui::icons::OCR,
+                label: "Распознать всё",
+            },
+        ];
+        let mut fonts = crate::fonts::bundled();
+        let mut panel = SettingsPanel::new();
+        panel.widgets = WIDGETS;
+        panel.measure_items(&mut fonts);
+        let cfg = &crate::config::get().settings_panel;
+        let label_width = crate::renderer::measure_line_width(
+            "Выделите другую область для распознавания",
+            crate::theme::font::label(),
+            &mut fonts,
+        );
+        assert!(panel.item_width(0) >= label_width + cfg.label_padding);
+        panel.fit_to_width(250.0, &mut fonts);
+        assert!(panel.width() <= 250.0);
+        assert!(panel.label_text(0, "").ends_with('…'));
+        // Re-measure to check the unbounded action width separately.
+        panel.measure_items(&mut fonts);
+        let action_width = crate::renderer::measure_line_width(
+            "Распознать всё",
+            crate::theme::font::label(),
+            &mut fonts,
+        );
+        assert!(
+            panel.item_width(1)
+                >= action_width
+                    + cfg.labeled_padding * 2.0
+                    + cfg.labeled_icon_size
+                    + cfg.labeled_gap
+        );
+    }
 }

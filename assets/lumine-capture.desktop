@@ -1,6 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=LumineCapture
+GenericName[ru]=Снимки экрана
+Comment[ru]=Создание и редактирование снимков экрана с распознаванием текста
 GenericName=Screenshot Tool
 Comment=Screenshot and annotation tool for Wayland with built-in OCR
 Exec=/usr/bin/lumine-capture

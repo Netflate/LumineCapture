@@ -11,10 +11,10 @@ use crate::ui::model_popover::{
 };
 use crate::ui::panel::UiPanel;
 
-const TITLE: &str = "Languages ·";
-const TITLE_ENGLISH: &str = "each includes English";
-const TITLE_NO_MODEL: &str = "Choose a model to use OCR";
-const RECOMMENDED: &str = "Recommended for your system";
+const TITLE: &str = crate::i18n::keys::MODELS_TITLE;
+const TITLE_ENGLISH: &str = crate::i18n::keys::MODELS_ENGLISH_INCLUDED;
+const TITLE_NO_MODEL: &str = crate::i18n::keys::MODELS_CHOOSE;
+const RECOMMENDED: &str = crate::i18n::keys::MODELS_RECOMMENDED;
 
 pub fn draw_model_popover(p: &mut Painter, popover: &mut ModelPopover) {
     let Some(rect) = popover.rect() else {
@@ -47,11 +47,19 @@ fn draw_content(p: &mut Painter, popover: &ModelPopover) {
         .iter()
         .all(|row| row.status != ModelStatus::Installed);
     let parts: &[(&str, Rgba, f32)] = if no_model {
-        &[(TITLE_NO_MODEL, color::active(), font::label())]
+        &[(
+            crate::i18n::tr(TITLE_NO_MODEL),
+            color::active(),
+            font::label(),
+        )]
     } else {
         &[
-            (TITLE, color::muted(), note_font_size()),
-            (TITLE_ENGLISH, color::active(), note_font_size()),
+            (crate::i18n::tr(TITLE), color::muted(), note_font_size()),
+            (
+                crate::i18n::tr(TITLE_ENGLISH),
+                color::active(),
+                note_font_size(),
+            ),
         ]
     };
     let mut x = title_x;
@@ -153,7 +161,7 @@ fn draw_row(
     {
         p.text(
             name_rect,
-            model.name,
+            crate::i18n::tr(model.name_key),
             TextStyle::new(font::label(), name_color.color()),
         );
     }
@@ -168,9 +176,9 @@ fn draw_row(
                 Rect::from_xywh(left, rect.top() + cfg.note_top, text_w, cfg.note_height)
             {
                 let (note, note_color) = if row.recommended {
-                    (RECOMMENDED, color::active())
+                    (crate::i18n::tr(RECOMMENDED), color::active())
                 } else {
-                    (model.note, color::muted())
+                    (crate::i18n::tr(model.note_key), color::muted())
                 };
                 p.text(
                     note_rect,
@@ -183,9 +191,9 @@ fn draw_row(
 
     let status_text = match row.status {
         ModelStatus::Missing => size_label(row.size),
-        ModelStatus::Queued => "Waiting".to_string(),
+        ModelStatus::Queued => crate::i18n::tr(crate::i18n::keys::GENERAL_WAITING).to_string(),
         ModelStatus::Downloading(percent) => format!("{percent}%"),
-        ModelStatus::Failed => "Failed".to_string(),
+        ModelStatus::Failed => crate::i18n::tr(crate::i18n::keys::GENERAL_FAILED).to_string(),
         ModelStatus::Installed => String::new(),
     };
     if let Some(status_rect) = Rect::from_xywh(
